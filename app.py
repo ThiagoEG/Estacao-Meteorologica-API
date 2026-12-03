@@ -2,34 +2,56 @@
 # IMPORTACAO DAS BIBLIOTECAS
 # ==========================================================
 
-# Flask cria a aplicação, jsonify gera respostas JSON, request
-# lê o corpo das requisições e render_template carrega o HTML.
 from flask import Flask, jsonify, request, render_template
-
-# datetime e timezone registram o horário das medições em UTC.
 from datetime import datetime, timezone
-
-# math permite verificar se os números recebidos são finitos.
+import json
 import math
-
-# time.monotonic mede intervalos sem depender do relógio do sistema.
+import os
+import threading
 import time
+import uuid
+
+import paho.mqtt.client as mqtt
 
 
 # ==========================================================
 # INICIALIZACAO DA APLICACAO
 # ==========================================================
 
-# Cria a aplicação Flask que receberá e processará as requisições.
 app = Flask(__name__)
+
+
+# ==========================================================
+# CONFIGURACOES MQTT
+# ==========================================================
+
+# O Render assina o mesmo topico em que a ESP32 publica.
+# Os valores tambem podem ser configurados como variaveis de ambiente.
+MQTT_BROKER = os.environ.get("MQTT_BROKER", "broker.emqx.io")
+MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
+MQTT_TOPIC = os.environ.get(
+    "MQTT_TOPIC",
+    "estacao_meteorologica/cc68f3/estacao01/dados"
+)
+MQTT_CLIENT_ID = os.environ.get(
+    "MQTT_CLIENT_ID",
+    "render-estacao-cc68f3-" + uuid.uuid4().hex[:8]
+)
+MQTT_KEEPALIVE = 60
+
+# Estado da conexao MQTT e horario da ultima mensagem recebida.
+mqtt_conectado = False
+ultima_mensagem_mqtt = None
+cliente_mqtt = None
+
+# Protege os dados compartilhados entre a thread MQTT e as requisicoes Flask.
+trava_dados = threading.RLock()
 
 
 # ==========================================================
 # CAMPOS E CLASSIFICACOES DA API
 # ==========================================================
 
-# Define os campos obrigatórios enviados pela ESP32.
-# O ADC é mantido como leitura bruta para diagnóstico.
 CAMPOS_OBRIGATORIOS = (
     "temperatura",
     "umidade",
@@ -40,7 +62,6 @@ CAMPOS_OBRIGATORIOS = (
     "indicador_ppm_estimado",
 )
 
-# Lista as classificações aceitas pela API.
 CLASSIFICACOES_PPM = (
     "EXCELENTE",
     "BOA",
@@ -50,8 +71,6 @@ CLASSIFICACOES_PPM = (
     "LEITURA_INVALIDA",
 )
 
-# Define os limites de classificação em PPM.
-# Os valores correspondem às conversões aproximadas dos limites ADC definidos.
 LIMITE_PPM_EXCELENTE = 234.2
 LIMITE_PPM_BOA = 609.1
 LIMITE_PPM_MODERADA = 1953.0
@@ -62,16 +81,9 @@ LIMITE_PPM_RUIM = 7041.6
 # PARAMETROS DO FILTRO TEMPORAL
 # ==========================================================
 
-# Define a variação máxima de temperatura permitida por segundo.
 TAXA_MAXIMA_TEMPERATURA = 1.0
-
-# Define o intervalo mínimo utilizado no cálculo da variação da temperatura.
 INTERVALO_MINIMO_TEMPERATURA = 2.0
-
-# Define a variação máxima de pressão permitida por segundo.
 TAXA_MAXIMA_PRESSAO = 0.5
-
-# Define o intervalo mínimo utilizado no cálculo da variação da pressão.
 INTERVALO_MINIMO_PRESSAO = 1.0
 
 
@@ -79,8 +91,6 @@ INTERVALO_MINIMO_PRESSAO = 1.0
 # ARMAZENAMENTO DOS DADOS DOS SENSORES
 # ==========================================================
 
-# Armazena a última medição válida de cada sensor.
-# None indica que ainda não existe uma leitura recebida.
 dados = {
     "temperatura": None,
     "umidade": None,
@@ -91,15 +101,9 @@ dados = {
     "indicador_ppm_estimado": None,
 }
 
-# Armazena o horário da última atualização recebida.
 ultima_atualizacao = None
-
-# Guarda o instante da última temperatura e pressão aceitas.
-# Esses valores são utilizados pelo filtro temporal.
 ultima_temperatura_aceita = None
 ultima_pressao_aceita = None
-
-# Armazena os avisos gerados pela validação mais recente.
 avisos_validacao = []
 
 
@@ -108,8 +112,6 @@ avisos_validacao = []
 # ==========================================================
 
 def numero_valido(valor):
-    # Verifica se o valor é numérico, finito e não booleano.
-    # bool é excluído porque, em Python, também é considerado um tipo inteiro.
     return (
         isinstance(valor, (int, float))
         and not isinstance(valor, bool)
@@ -118,19 +120,14 @@ def numero_valido(valor):
 
 
 def classificar_indicador_ppm(valor):
-    # Compara a concentração estimada com os limites definidos.
     if valor <= LIMITE_PPM_EXCELENTE:
         return "EXCELENTE"
-
     elif valor <= LIMITE_PPM_BOA:
         return "BOA"
-
     elif valor <= LIMITE_PPM_MODERADA:
         return "MODERADA"
-
     elif valor <= LIMITE_PPM_RUIM:
         return "RUIM"
-
     else:
         return "PESSIMA"
 
@@ -140,166 +137,102 @@ def classificar_indicador_ppm(valor):
 # ==========================================================
 
 def validar_dados(novos_dados):
-
-    # Armazena as mensagens referentes aos campos inválidos.
     erros = []
 
-    # Identifica os campos obrigatórios que não foram enviados.
     campos_faltantes = [
         campo
         for campo in CAMPOS_OBRIGATORIOS
         if campo not in novos_dados
     ]
 
-    # Adiciona uma mensagem para cada campo ausente.
     for campo in campos_faltantes:
-        erros.append(
-            f"O campo '{campo}' não foi enviado."
-        )
+        erros.append(f"O campo '{campo}' nao foi enviado.")
 
-    # ------------------------------------------------------
-    # 1. VALIDACAO DA TEMPERATURA
-    # ------------------------------------------------------
-
-    # Obtém a temperatura enviada pelo DHT22.
+    # Temperatura
     temperatura = novos_dados.get("temperatura")
-
-    # Verifica se a temperatura é um número finito.
     if not numero_valido(temperatura):
-        erros.append("Temperatura inválida. Envie um número finito.")
-
-    # Verifica se a temperatura está dentro da faixa permitida.
+        erros.append("Temperatura invalida. Envie um numero finito.")
     elif not -40 <= temperatura <= 80:
         erros.append(
             "Temperatura fora da faixa permitida: "
-            "utilize valores entre -40 e 80 °C."
+            "utilize valores entre -40 e 80 C."
         )
 
-    # ------------------------------------------------------
-    # 2. VALIDACAO DA UMIDADE
-    # ------------------------------------------------------
-
-    # Obtém a umidade relativa enviada pelo DHT22.
+    # Umidade
     umidade = novos_dados.get("umidade")
-
-    # Verifica se a umidade é um número finito.
     if not numero_valido(umidade):
-        erros.append("Umidade inválida. Envie um número finito.")
-
-    # A umidade relativa deve permanecer entre 0 e 100%.
+        erros.append("Umidade invalida. Envie um numero finito.")
     elif not 0 <= umidade <= 100:
         erros.append(
             "Umidade fora da faixa permitida: "
             "utilize valores entre 0 e 100%."
         )
 
-    # ------------------------------------------------------
-    # 3. VALIDACAO DA PRESSAO ATMOSFERICA
-    # ------------------------------------------------------
-
-    # Obtém a pressão enviada pelo BMP280.
+    # Pressao
     pressao = novos_dados.get("pressao")
-
-    # Verifica se a pressão é um número finito.
     if not numero_valido(pressao):
-        erros.append("Pressão inválida. Envie um número finito.")
-
-    # Verifica se a pressão está dentro da faixa permitida.
+        erros.append("Pressao invalida. Envie um numero finito.")
     elif not 300 <= pressao <= 1100:
         erros.append(
-            "Pressão fora da faixa permitida: "
+            "Pressao fora da faixa permitida: "
             "utilize valores entre 300 e 1100 hPa."
         )
 
-    # ------------------------------------------------------
-    # 4. VALIDACAO DA LUMINOSIDADE
-    # ------------------------------------------------------
-
-    # Obtém o estado digital enviado pelo módulo LDR.
+    # Luminosidade (saida digital do LDR)
     luminosidade = novos_dados.get("luminosidade")
-
-    # Aceita somente os inteiros 0 e 1.
-    # A verificação de bool impede que True e False sejam aceitos como inteiros.
     if (
         not isinstance(luminosidade, int)
         or isinstance(luminosidade, bool)
         or luminosidade not in (0, 1)
     ):
         erros.append(
-            "Luminosidade inválida. A saída digital deve ser 0 ou 1."
+            "Luminosidade invalida. A saida digital deve ser 0 ou 1."
         )
 
-    # ------------------------------------------------------
-    # 5. VALIDACAO DO ADC DO MQ-135
-    # ------------------------------------------------------
-
-    # Obtém a média das leituras analógicas do MQ-135.
+    # ADC do MQ-135
     adc = novos_dados.get("adc_mq135")
-
-    # Verifica se o ADC é um número finito.
     if not numero_valido(adc):
-        erros.append("ADC do MQ-135 inválido. Envie um número finito.")
-
-    # O ADC de 12 bits da ESP32 utiliza valores entre 0 e 4095.
+        erros.append("ADC do MQ-135 invalido. Envie um numero finito.")
     elif not 0 <= adc <= 4095:
         erros.append(
             "ADC do MQ-135 fora da faixa permitida: "
             "utilize valores entre 0 e 4095."
         )
 
-    # ------------------------------------------------------
-    # 6. VALIDACAO DO PPM E DO INDICADOR
-    # ------------------------------------------------------
-
-    # Obtém a estimativa de PPM e sua respectiva classificação.
+    # PPM e classificacao
     ppm = novos_dados.get("ppm")
     indicador_ppm = novos_dados.get("indicador_ppm_estimado")
 
-    # Quando a leitura não pode ser calculada, o firmware deve enviar
-    # ppm como null e utilizar a classificação LEITURA_INVALIDA.
     if ppm is None:
-
         if indicador_ppm != "LEITURA_INVALIDA":
             erros.append(
                 "Quando 'ppm' for nulo, "
                 "'indicador_ppm_estimado' deve ser LEITURA_INVALIDA."
             )
-
-    # Verifica se o PPM é um número finito.
     elif not numero_valido(ppm):
-        erros.append(
-            "PPM inválido. Envie um número finito ou null."
-        )
-
-    # Impede valores negativos ou excessivamente elevados.
+        erros.append("PPM invalido. Envie um numero finito ou null.")
     elif not 0 <= ppm <= 1_000_000:
         erros.append(
             "PPM fora da faixa permitida: "
             "utilize valores entre 0 e 1.000.000."
         )
 
-    # Verifica se a classificação pertence às opções permitidas.
     if (
         not isinstance(indicador_ppm, str)
         or indicador_ppm not in CLASSIFICACOES_PPM
     ):
         erros.append(
-            "Indicador PPM inválido. Utilize EXCELENTE, BOA, MODERADA, "
+            "Indicador PPM invalido. Utilize EXCELENTE, BOA, MODERADA, "
             "RUIM, PESSIMA ou LEITURA_INVALIDA."
         )
-
-    # Confere se a classificação corresponde à faixa calculada pela API.
     elif numero_valido(ppm):
-
         indicador_esperado = classificar_indicador_ppm(ppm)
-
         if indicador_ppm != indicador_esperado:
             erros.append(
-                "Indicador PPM incompatível com o valor enviado. "
-                f"Para {ppm} ppm, o resultado esperado é {indicador_esperado}."
+                "Indicador PPM incompativel com o valor enviado. "
+                f"Para {ppm} ppm, o resultado esperado e {indicador_esperado}."
             )
 
-    # Retorna todos os erros encontrados.
     return erros
 
 
@@ -308,218 +241,273 @@ def validar_dados(novos_dados):
 # ==========================================================
 
 def filtrar_variacoes_temporais(novos_dados_validos, instante_atual):
-
-    # Permite atualizar os instantes das últimas leituras aceitas.
     global ultima_temperatura_aceita, ultima_pressao_aceita
 
-    # Cria uma cópia para preservar o pacote original recebido.
     dados_filtrados = novos_dados_validos.copy()
-
-    # Armazena avisos gerados durante a análise das medições.
     avisos = []
 
-    # ------------------------------------------------------
-    # 1. FILTRO DA TEMPERATURA
-    # ------------------------------------------------------
-
-    # Recupera a última temperatura armazenada.
+    # Filtro da temperatura
     temperatura_anterior = dados["temperatura"]
 
-    # A primeira leitura válida é utilizada como referência.
     if temperatura_anterior is None or ultima_temperatura_aceita is None:
-
         ultima_temperatura_aceita = instante_atual
-
     else:
-
-        # Calcula o tempo desde a última temperatura aceita.
-        # O intervalo mínimo evita divisões por períodos muito curtos.
         tempo_decorrido = max(
             instante_atual - ultima_temperatura_aceita,
             INTERVALO_MINIMO_TEMPERATURA
         )
-
-        # Calcula a diferença absoluta entre as temperaturas.
         variacao = abs(
             novos_dados_validos["temperatura"] - temperatura_anterior
         )
-
-        # Calcula a variação máxima permitida para o intervalo.
-        variacao_permitida = (
-            TAXA_MAXIMA_TEMPERATURA * tempo_decorrido
-        )
+        variacao_permitida = TAXA_MAXIMA_TEMPERATURA * tempo_decorrido
 
         if variacao > variacao_permitida:
-
-            # Preserva a última temperatura aceita.
             dados_filtrados["temperatura"] = temperatura_anterior
-
-            # Registra a diferença encontrada para diagnóstico.
             avisos.append(
-                "Temperatura preservada: variação de "
-                f"{variacao:.2f} °C em aproximadamente "
+                "Temperatura preservada: variacao de "
+                f"{variacao:.2f} C em aproximadamente "
                 f"{tempo_decorrido:.1f} s; limite calculado de "
-                f"{variacao_permitida:.2f} °C."
+                f"{variacao_permitida:.2f} C."
             )
-
         else:
-
-            # Atualiza o instante quando a nova temperatura é aceita.
             ultima_temperatura_aceita = instante_atual
 
-    # ------------------------------------------------------
-    # 2. FILTRO DA PRESSAO ATMOSFERICA
-    # ------------------------------------------------------
-
-    # Recupera a última pressão armazenada.
+    # Filtro da pressao atmosferica
     pressao_anterior = dados["pressao"]
 
-    # A primeira leitura válida é utilizada como referência.
     if pressao_anterior is None or ultima_pressao_aceita is None:
-
         ultima_pressao_aceita = instante_atual
-
     else:
-
-        # Calcula o intervalo desde a última pressão aceita.
         tempo_decorrido = max(
             instante_atual - ultima_pressao_aceita,
             INTERVALO_MINIMO_PRESSAO
         )
-
-        # Calcula a diferença absoluta entre as pressões.
         variacao = abs(
             novos_dados_validos["pressao"] - pressao_anterior
         )
-
-        # Calcula a variação máxima permitida para o intervalo.
-        variacao_permitida = (
-            TAXA_MAXIMA_PRESSAO * tempo_decorrido
-        )
+        variacao_permitida = TAXA_MAXIMA_PRESSAO * tempo_decorrido
 
         if variacao > variacao_permitida:
-
-            # Preserva a última pressão aceita.
             dados_filtrados["pressao"] = pressao_anterior
-
-            # Registra a diferença encontrada para diagnóstico.
             avisos.append(
-                "Pressão preservada: variação de "
+                "Pressao preservada: variacao de "
                 f"{variacao:.2f} hPa em aproximadamente "
                 f"{tempo_decorrido:.1f} s; limite calculado de "
                 f"{variacao_permitida:.2f} hPa."
             )
-
         else:
-
-            # Atualiza o instante quando a nova pressão é aceita.
             ultima_pressao_aceita = instante_atual
 
-    # Retorna os dados filtrados e os avisos produzidos.
     return dados_filtrados, avisos
 
 
 # ==========================================================
-# ROTA DA DASHBOARD
+# PROCESSAMENTO CENTRAL DOS DADOS
+# ==========================================================
+
+def processar_dados_recebidos(novos_dados):
+    """Valida, filtra e armazena um pacote vindo de HTTP ou MQTT."""
+    global dados, ultima_atualizacao, avisos_validacao
+
+    if not isinstance(novos_dados, dict):
+        return {
+            "erro": "Envie um objeto JSON valido."
+        }, 400
+
+    erros = validar_dados(novos_dados)
+    if erros:
+        return {
+            "erro": "Dados invalidos.",
+            "detalhes": erros
+        }, 400
+
+    # Mantem somente os campos previstos no contrato atual da API.
+    novos_dados_validos = {
+        campo: novos_dados[campo]
+        for campo in CAMPOS_OBRIGATORIOS
+    }
+
+    # A trava impede que duas mensagens simultaneas corrompam o filtro
+    # temporal ou a ultima medicao armazenada.
+    with trava_dados:
+        instante_atual = time.monotonic()
+        dados_filtrados, avisos = filtrar_variacoes_temporais(
+            novos_dados_validos,
+            instante_atual
+        )
+
+        dados = dados_filtrados
+        avisos_validacao = avisos
+        ultima_atualizacao = datetime.now(timezone.utc).isoformat()
+
+        resposta = {
+            "mensagem": "Dados recebidos e processados com sucesso.",
+            "dados": dados.copy(),
+            "avisos_validacao": list(avisos_validacao),
+            "ultima_atualizacao": ultima_atualizacao
+        }
+
+    return resposta, 200
+
+
+# ==========================================================
+# RECEBIMENTO DAS MENSAGENS MQTT
+# ==========================================================
+
+def ao_conectar_mqtt(cliente, userdata, flags, reason_code, properties):
+    global mqtt_conectado
+
+    if not reason_code.is_failure:
+        mqtt_conectado = True
+        resultado, identificador = cliente.subscribe(MQTT_TOPIC, qos=0)
+        app.logger.info(
+            "Conectado ao broker MQTT. Assinatura solicitada para %s "
+            "(resultado=%s, mid=%s).",
+            MQTT_TOPIC,
+            resultado,
+            identificador
+        )
+    else:
+        mqtt_conectado = False
+        app.logger.error("Broker recusou a conexao MQTT: %s", reason_code)
+
+
+def ao_desconectar_mqtt(cliente, userdata, disconnect_flags, reason_code, properties):
+    global mqtt_conectado
+    mqtt_conectado = False
+    app.logger.warning("Conexao MQTT encerrada: %s", reason_code)
+
+
+def ao_falhar_conexao_mqtt(cliente, userdata):
+    app.logger.warning("Falha ao estabelecer conexao inicial com o broker MQTT.")
+
+
+def ao_receber_mqtt(cliente, userdata, mensagem):
+    global ultima_mensagem_mqtt
+
+    try:
+        conteudo = mensagem.payload.decode("utf-8")
+        novos_dados = json.loads(conteudo)
+
+        resposta, status = processar_dados_recebidos(novos_dados)
+
+        if status == 200:
+            with trava_dados:
+                ultima_mensagem_mqtt = datetime.now(timezone.utc).isoformat()
+
+            app.logger.info(
+                "Mensagem MQTT recebida e validada no topico %s.",
+                mensagem.topic
+            )
+        else:
+            app.logger.warning(
+                "Mensagem MQTT rejeitada: %s",
+                resposta
+            )
+
+    except (UnicodeDecodeError, json.JSONDecodeError) as erro:
+        app.logger.warning("Payload MQTT nao contem JSON valido: %s", erro)
+    except Exception:
+        app.logger.exception("Erro ao processar mensagem MQTT.")
+
+
+# ==========================================================
+# INICIALIZACAO DO CLIENTE MQTT
+# ==========================================================
+
+def iniciar_cliente_mqtt():
+    global cliente_mqtt
+
+    cliente = mqtt.Client(
+        callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
+        client_id=MQTT_CLIENT_ID,
+        protocol=mqtt.MQTTv311
+    )
+
+    cliente.on_connect = ao_conectar_mqtt
+    cliente.on_disconnect = ao_desconectar_mqtt
+    cliente.on_connect_fail = ao_falhar_conexao_mqtt
+    cliente.on_message = ao_receber_mqtt
+
+    # O Paho tenta restabelecer a conexao automaticamente quando ela cai.
+    cliente.reconnect_delay_set(min_delay=2, max_delay=30)
+
+    try:
+        cliente.connect_async(
+            MQTT_BROKER,
+            port=MQTT_PORT,
+            keepalive=MQTT_KEEPALIVE
+        )
+        cliente.loop_start()
+        cliente_mqtt = cliente
+        app.logger.info(
+            "Cliente MQTT iniciado. Broker=%s, topico=%s",
+            MQTT_BROKER,
+            MQTT_TOPIC
+        )
+    except Exception:
+        app.logger.exception("Nao foi possivel iniciar o cliente MQTT.")
+
+
+# ==========================================================
+# ROTAS FLASK
 # ==========================================================
 
 @app.route("/dashboard")
 def dashboard():
-
-    # Procura index.html dentro da pasta templates.
     return render_template("index.html")
 
 
-# ==========================================================
-# ROTA INICIAL DA API
-# ==========================================================
-
 @app.route("/")
 def inicio():
-
-    # Retorna uma mensagem JSON para indicar que a API está ativa.
     return jsonify({
         "mensagem": "API FUNCIONANDO."
     })
 
 
-# ==========================================================
-# ROTA DE RECEBIMENTO E CONSULTA DOS DADOS
-# ==========================================================
-
 @app.route("/dados", methods=["GET", "POST"])
 def gerenciar_dados():
-
-    # Permite atualizar as variáveis armazenadas no nível do módulo.
-    global dados, ultima_atualizacao, avisos_validacao
-
-    # ======================================================
-    # RECEBIMENTO DE DADOS (POST)
-    # ======================================================
-
     if request.method == "POST":
-
-        # Converte o corpo JSON da requisição em um dicionário Python.
-        # silent=True evita uma exceção quando o JSON recebido é inválido.
         novos_dados = request.get_json(silent=True)
+        resposta, status = processar_dados_recebidos(novos_dados)
+        return jsonify(resposta), status
 
-        # Verifica se o conteúdo recebido é um objeto JSON válido.
-        if not isinstance(novos_dados, dict):
-
-            return jsonify({
-                "erro": "Envie um objeto JSON válido."
-            }), 400
-
-        # Executa todas as validações dos campos recebidos.
-        erros = validar_dados(novos_dados)
-
-        # Rejeita o pacote quando alguma validação falha.
-        if erros:
-
-            return jsonify({
-                "erro": "Dados inválidos.",
-                "detalhes": erros
-            }), 400
-
-        # Seleciona somente os campos definidos no contrato da API.
-        novos_dados_validos = {
-            campo: novos_dados[campo]
-            for campo in CAMPOS_OBRIGATORIOS
+    with trava_dados:
+        resposta = {
+            **dados,
+            "ultima_atualizacao": ultima_atualizacao,
+            "avisos_validacao": list(avisos_validacao)
         }
 
-        # Obtém um contador monotônico para medir o intervalo entre requisições.
-        instante_atual = time.monotonic()
+    return jsonify(resposta)
 
-        # Aplica os filtros temporais de temperatura e pressão.
-        dados_filtrados, avisos_validacao = filtrar_variacoes_temporais(
-            novos_dados_validos,
-            instante_atual
-        )
 
-        # Atualiza o armazenamento com os dados já processados.
-        dados = dados_filtrados
+@app.route("/mqtt-status")
+def status_mqtt():
+    conectado = (
+        cliente_mqtt is not None
+        and cliente_mqtt.is_connected()
+    )
 
-        # Registra o horário de recebimento em UTC e formato ISO 8601.
-        ultima_atualizacao = datetime.now(timezone.utc).isoformat()
+    with trava_dados:
+        ultima_mensagem = ultima_mensagem_mqtt
 
-        # Retorna a confirmação do recebimento e os dados processados.
-        return jsonify({
-            "mensagem": "Dados recebidos e processados com sucesso.",
-            "dados": dados,
-            "avisos_validacao": avisos_validacao,
-            "ultima_atualizacao": ultima_atualizacao
-        }), 200
-
-    # ======================================================
-    # CONSULTA DOS DADOS (GET)
-    # ======================================================
-
-    # Retorna a última medição armazenada sem modificar os valores.
     return jsonify({
-        **dados,
-        "ultima_atualizacao": ultima_atualizacao,
-        "avisos_validacao": avisos_validacao
+        "conectado": conectado,
+        "broker": MQTT_BROKER,
+        "porta": MQTT_PORT,
+        "topico": MQTT_TOPIC,
+        "ultima_mensagem_mqtt": ultima_mensagem
     })
+
+
+# ==========================================================
+# INICIALIZACAO DO MQTT NO PROCESSO WEB
+# ==========================================================
+
+# O Render executa este modulo ao iniciar o Gunicorn. O loop do Paho
+# fica em uma thread propria e nao bloqueia as requisicoes do dashboard.
+iniciar_cliente_mqtt()
 
 
 # ==========================================================
@@ -527,8 +515,6 @@ def gerenciar_dados():
 # ==========================================================
 
 if __name__ == "__main__":
-
-    # Inicia o servidor Flask para execução local.
     app.run(
         host="0.0.0.0",
         port=5000,
