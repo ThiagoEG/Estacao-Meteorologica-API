@@ -181,10 +181,21 @@
 
     </main>
 
-    <!-- Rodapé -->
-    <footer>
-        Estação Meteorológica ESP32
-    </footer>
+<!-- Rodapé -->
+<footer>
+    Estação Meteorológica ESP32
+
+    <span aria-hidden="true"> · </span>
+
+    <!-- Link para acessar o monitor MQTT -->
+    <a
+        href="{{ url_for('monitor_mqtt') }}"
+        title="Acessar o monitor de mensagens MQTT"
+        style="font-size: 0.85em; color: inherit; opacity: 0.7;"
+    >
+        Monitor MQTT
+    </a>
+</footer>
 
 </body>
 </html>
