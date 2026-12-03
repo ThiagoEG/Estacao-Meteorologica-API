@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1220">
+    <title>Monitor MQTT | Estação Meteorológica</title>
+
+    <!-- Reutiliza o CSS principal, que também contém os estilos exclusivos do monitor. -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=3) }}">
+
+    <!-- Reutiliza o JavaScript principal; cada página executa apenas suas próprias rotinas. -->
+    <script src="{{ url_for('static', filename='script.js', v=3) }}" defer></script>
+</head>
+<body id="mqtt-monitor-page">
+    <header class="mqtt-wrap mqtt-header">
+        <div class="mqtt-eyebrow">Estação Meteorológica Inteligente · IoT</div>
+        <h1>Monitor MQTT</h1>
+        <p class="mqtt-subtitle">
+            Acompanhe as mensagens que o backend da estação recebe do broker EMQX.
+            Esta página é somente para visualização; não é necessário configurar nem publicar mensagens.
+        </p>
+
+        <nav class="mqtt-nav" aria-label="Navegação principal">
+            <a class="mqtt-button primary" href="{{ url_for('dashboard') }}">Abrir dashboard</a>
+            <a class="mqtt-button" href="https://mqttx.app/web-client/" target="_blank" rel="noopener noreferrer">Abrir MQTTX Web ↗</a>
+            <a class="mqtt-button" href="{{ url_for('status_mqtt') }}" target="_blank" rel="noopener noreferrer">Ver status JSON</a>
+        </nav>
+    </header>
+
+    <main class="mqtt-wrap mqtt-main">
+        <section class="mqtt-panel" aria-live="polite">
+            <div class="mqtt-status-row">
+                <div class="mqtt-status-main">
+                    <span id="mqttConnectionLed" class="mqtt-led" aria-hidden="true"></span>
+                    <div>
+                        <div id="mqttConnectionText" class="mqtt-status-name">Verificando conexão MQTT…</div>
+                        <div id="mqttConnectionSubtext" class="mqtt-muted mqtt-small">Consultando o backend da estação</div>
+                    </div>
+                </div>
+                <span id="mqttSubscriptionBadge" class="mqtt-pill">Aguardando status</span>
+            </div>
+
+            <div class="mqtt-grid">
+                <div class="mqtt-metric">
+                    <span class="mqtt-metric-label">Mensagens recebidas</span>
+                    <div id="mqttMessageCount" class="mqtt-metric-value">—</div>
+                    <div class="mqtt-metric-detail">Contador desde a inicialização do processo</div>
+                </div>
+                <div class="mqtt-metric">
+                    <span class="mqtt-metric-label">Última mensagem</span>
+                    <div id="mqttLastMessage" class="mqtt-metric-value">—</div>
+                    <div class="mqtt-metric-detail">Horário informado pelo servidor</div>
+                </div>
+                <div class="mqtt-metric">
+                    <span class="mqtt-metric-label">Último processamento</span>
+                    <div id="mqttLastResult" class="mqtt-metric-value mqtt-metric-value-compact">—</div>
+                    <div class="mqtt-metric-detail">Resultado da validação da mensagem</div>
+                </div>
+                <div class="mqtt-metric">
+                    <span class="mqtt-metric-label">Broker</span>
+                    <div id="mqttBrokerName" class="mqtt-metric-value mqtt-metric-value-compact">—</div>
+                    <div id="mqttBrokerPort" class="mqtt-metric-detail">Porta —</div>
+                </div>
+            </div>
+
+            <div id="mqttUpdatedAt" class="mqtt-foot">Aguardando primeira atualização…</div>
+        </section>
+
+        <div class="mqtt-layout">
+            <section class="mqtt-panel">
+                <h2 class="mqtt-section-title">Mensagens recebidas recentemente</h2>
+                <div class="mqtt-messages-head">
+                    <span class="mqtt-muted mqtt-small">Histórico temporário das últimas 30 mensagens</span>
+                    <span id="mqttHistoryCount" class="mqtt-pill">0 mensagens</span>
+                </div>
+                <div id="mqttMessageList" class="mqtt-message-list">
+                    <div class="mqtt-empty">Aguardando mensagens MQTT…</div>
+                </div>
+            </section>
+
+            <aside class="mqtt-panel">
+                <h2 class="mqtt-section-title">Acesso direto pelo MQTTX</h2>
+                <p class="mqtt-muted mqtt-small">
+                    Para inspecionar o broker diretamente, o professor também pode abrir o MQTTX Web e usar os seguintes parâmetros:
+                </p>
+
+                <div class="mqtt-connection-list">
+                    <div class="mqtt-config-line">
+                        <span class="mqtt-config-label">Protocolo</span>
+                        <code>WSS</code>
+                        <button class="mqtt-copy" type="button" data-copy="wss://broker.emqx.io:8084/mqtt">Copiar URL</button>
+                    </div>
+                    <div class="mqtt-config-line">
+                        <span class="mqtt-config-label">Host</span>
+                        <code>broker.emqx.io</code>
+                        <button class="mqtt-copy" type="button" data-copy="broker.emqx.io">Copiar</button>
+                    </div>
+                    <div class="mqtt-config-line">
+                        <span class="mqtt-config-label">Porta</span>
+                        <code>8084</code>
+                        <button class="mqtt-copy" type="button" data-copy="8084">Copiar</button>
+                    </div>
+                    <div class="mqtt-config-line">
+                        <span class="mqtt-config-label">Path</span>
+                        <code>/mqtt</code>
+                        <button class="mqtt-copy" type="button" data-copy="/mqtt">Copiar</button>
+                    </div>
+                    <div class="mqtt-config-line">
+                        <span class="mqtt-config-label">Tópico</span>
+                        <code id="mqttTopicValue">estacao_meteorologica/cc68f3/estacao01/dados</code>
+                        <button class="mqtt-copy" type="button" data-copy="estacao_meteorologica/cc68f3/estacao01/dados">Copiar</button>
+                    </div>
+                    <div class="mqtt-config-line">
+                        <span class="mqtt-config-label">QoS</span>
+                        <code>0</code>
+                        <span></span>
+                    </div>
+                    <div class="mqtt-config-line">
+                        <span class="mqtt-config-label">Usuário</span>
+                        <code>Vazio</code>
+                        <span></span>
+                    </div>
+                    <div class="mqtt-config-line">
+                        <span class="mqtt-config-label">Senha</span>
+                        <code>Vazia</code>
+                        <span></span>
+                    </div>
+                </div>
+
+                <ol class="mqtt-steps">
+                    <li>Abra o <strong>MQTTX Web</strong> pelo botão no início da página.</li>
+                    <li>Crie uma conexão WebSocket seguro (WSS) com os dados acima.</li>
+                    <li>Conecte e inscreva-se no tópico indicado, com QoS 0.</li>
+                    <li>As mensagens publicadas pela ESP32 aparecerão no MQTTX.</li>
+                </ol>
+                <p class="mqtt-foot">
+                    Este monitor mostra o que o assinante MQTT do Render recebeu e processou.
+                    O MQTTX permite verificar as publicações diretamente no broker.
+                </p>
+            </aside>
+        </div>
+
+        <p class="mqtt-foot">
+            Atualização automática a cada 1,5 segundo. O histórico é mantido temporariamente na memória do servidor
+            e pode ser zerado quando o serviço reiniciar. As mensagens deste tópico são públicas; não publique informações privadas.
+        </p>
+    </main>
+</body>
+</html>

@@ -1,14 +1,13 @@
-
 // ======================================================
-// CONFIGURACOES GERAIS
+// DASHBOARD - CONFIGURACOES GERAIS
 // ======================================================
 
 // Quantidade máxima de medições mantidas em cada gráfico.
 const LIMITE_PONTOS = 60;
+
 // Tempo máximo permitido sem receber uma nova medição.
 // Após 10 segundos, a ESP32 será considerada sem atualização.
 const TEMPO_MAXIMO_SEM_DADOS = 10000;
-
 
 // Localização aproximada da estação meteorológica.
 const LOCALIZACAO_ESTACAO = {
@@ -16,7 +15,6 @@ const LOCALIZACAO_ESTACAO = {
     longitude: -46.5810,
     zoom: 12
 };
-
 
 // Classificações aceitas para o indicador experimental.
 const CLASSIFICACOES_QUALIDADE_AR = [
@@ -27,10 +25,8 @@ const CLASSIFICACOES_QUALIDADE_AR = [
     "PESSIMA"
 ];
 
-
 // Guarda o horário da última medição registrada.
 let ultimaAtualizacaoRecebida = null;
-
 
 // Armazena temporariamente as medições recebidas.
 const historico = {
@@ -41,14 +37,11 @@ const historico = {
     ppm: []
 };
 
-
 // Armazena as instâncias dos quatro gráficos.
 const graficos = {};
 
-
 // Impede consultas simultâneas à API.
 let consultaEmAndamento = false;
-
 
 // Referência ao elemento visual de alerta.
 let elementoAlertaAr = null;
@@ -59,7 +52,6 @@ let elementoAlertaAr = null;
 // ======================================================
 
 function criarGrafico(id, titulo, unidade, faixa, unidadeValor) {
-
     const canvas = document.getElementById(id);
 
     if (!canvas) {
@@ -68,103 +60,80 @@ function criarGrafico(id, titulo, unidade, faixa, unidadeValor) {
     }
 
     return new Chart(canvas, {
-
         type: "line",
-
         data: {
             labels: [],
-
             datasets: [{
                 label: titulo,
                 data: [],
-
                 borderColor: "#67e8f9",
                 backgroundColor: "rgba(103, 232, 249, 0.12)",
                 borderWidth: 2,
                 tension: 0.25,
                 fill: false,
-
                 pointRadius: 2,
                 pointHoverRadius: 5,
                 pointBackgroundColor: "#67e8f9",
                 pointBorderColor: "#070b16"
             }]
         },
-
         options: {
-
             responsive: true,
             maintainAspectRatio: false,
             animation: false,
-
             interaction: {
                 mode: "index",
                 intersect: false
             },
-
             plugins: {
-
                 legend: {
                     display: true,
-
                     labels: {
                         color: "#f1f5ff",
                         usePointStyle: true
                     }
                 },
-
                 tooltip: {
                     backgroundColor: "#111827",
                     titleColor: "#ffffff",
                     bodyColor: "#f1f5ff",
                     borderColor: "rgba(255, 255, 255, 0.14)",
                     borderWidth: 1,
-
                     callbacks: {
                         label: function(context) {
-
                             const valor = Number(context.parsed.y);
-
                             return `${context.dataset.label}: ${valor.toFixed(2)} ${unidadeValor}`;
                         }
                     }
                 }
             },
-
             scales: {
-
                 x: {
                     title: {
                         display: true,
                         text: "Horário",
                         color: "#94a3c4"
                     },
-
                     ticks: {
                         color: "#94a3c4",
                         maxTicksLimit: 6
                     },
-
                     grid: {
                         color: "rgba(255, 255, 255, 0.07)"
                     }
                 },
-
                 y: {
                     suggestedMin: faixa.min,
                     suggestedMax: faixa.max,
-
                     title: {
                         display: true,
                         text: unidade,
                         color: "#94a3c4"
                     },
-
                     ticks: {
                         color: "#94a3c4",
                         maxTicksLimit: 6
                     },
-
                     grid: {
                         color: "rgba(255, 255, 255, 0.07)"
                     }
@@ -180,7 +149,6 @@ function criarGrafico(id, titulo, unidade, faixa, unidadeValor) {
 // ======================================================
 
 function inicializarGraficos() {
-
     if (typeof Chart === "undefined") {
         console.error("A biblioteca Chart.js não foi carregada.");
         return false;
@@ -191,10 +159,7 @@ function inicializarGraficos() {
         "graficoTemperatura",
         "Temperatura",
         "Temperatura (°C)",
-        {
-            min: 0,
-            max: 50
-        },
+        { min: 0, max: 50 },
         "°C"
     );
 
@@ -203,10 +168,7 @@ function inicializarGraficos() {
         "graficoUmidade",
         "Umidade",
         "Umidade (%)",
-        {
-            min: 0,
-            max: 100
-        },
+        { min: 0, max: 100 },
         "%"
     );
 
@@ -215,23 +177,16 @@ function inicializarGraficos() {
         "graficoPressao",
         "Pressão",
         "Pressão (hPa)",
-        {
-            min: 800,
-            max: 1100
-        },
+        { min: 800, max: 1100 },
         "hPa"
     );
 
     // MQ-135: acompanha a estimativa experimental em ppm.
-    // O máximo é sugerido; o Chart.js pode ampliar a escala se necessário.
     graficos.ppm = criarGrafico(
         "graficoPPM",
         "PPM estimado",
         "PPM estimado",
-        {
-            min: 0,
-            max: 1000
-        },
+        { min: 0, max: 1000 },
         "ppm"
     );
 
@@ -244,7 +199,6 @@ function inicializarGraficos() {
 // ======================================================
 
 function inicializarMapa() {
-
     const elementoMapa = document.getElementById("mapa-estacao");
     const statusMapa = document.getElementById("mapa-status");
 
@@ -254,14 +208,12 @@ function inicializarMapa() {
     }
 
     if (typeof L === "undefined") {
-
         console.error("A biblioteca Leaflet não foi carregada.");
 
         if (statusMapa) {
             statusMapa.textContent =
                 "Não foi possível carregar o mapa. Verifique sua conexão com a internet.";
         }
-
         return;
     }
 
@@ -272,17 +224,13 @@ function inicializarMapa() {
 
     const mapa = L.map("mapa-estacao", {
         scrollWheelZoom: false
-    }).setView(
-        coordenadas,
-        LOCALIZACAO_ESTACAO.zoom
-    );
+    }).setView(coordenadas, LOCALIZACAO_ESTACAO.zoom);
 
     // Adiciona os mapas do OpenStreetMap.
     L.tileLayer(
         "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         {
             maxZoom: 19,
-
             attribution:
                 '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         }
@@ -290,7 +238,6 @@ function inicializarMapa() {
 
     // Cria o marcador da estação.
     const marcador = L.marker(coordenadas).addTo(mapa);
-
     marcador.bindPopup(
         "<strong>Estação Meteorológica ESP32</strong><br>" +
         "Localização aproximada — São Paulo/SP"
@@ -309,13 +256,7 @@ function inicializarMapa() {
 // INICIALIZACAO DO ELEMENTO DE ALERTA
 // ======================================================
 
-// Cria automaticamente a área de alerta logo abaixo
-// do indicador de conexão com a API.
-//
-// Assim, não precisamos adicionar um novo elemento no HTML.
-
 function inicializarAlertaQualidadeAr() {
-
     const status = document.getElementById("status");
 
     if (!status) {
@@ -324,20 +265,13 @@ function inicializarAlertaQualidadeAr() {
     }
 
     const alerta = document.createElement("div");
-
     alerta.id = "alerta-ar";
     alerta.className = "alerta-ar";
-
-    // Informações de acessibilidade.
     alerta.setAttribute("role", "status");
     alerta.setAttribute("aria-live", "polite");
-
-    // Inicialmente, o alerta fica escondido.
     alerta.hidden = true;
 
-    // Insere a mensagem logo depois do status da API.
     status.insertAdjacentElement("afterend", alerta);
-
     elementoAlertaAr = alerta;
 }
 
@@ -346,13 +280,7 @@ function inicializarAlertaQualidadeAr() {
 // ATUALIZACAO DO ALERTA DE QUALIDADE DO AR
 // ======================================================
 
-// Recebe a classificação informada pela API.
-//
-// Atualiza a cor do indicador da qualidade do ar
-// e apresenta mensagens quando necessário.
-
 function atualizarAlertaQualidadeAr(qualidade) {
-
     const campoQualidade = document.getElementById("indicador_ppm_estimado");
 
     if (!campoQualidade || !elementoAlertaAr) {
@@ -363,7 +291,6 @@ function atualizarAlertaQualidadeAr(qualidade) {
         .trim()
         .toUpperCase();
 
-    // Remove qualquer cor anterior antes de aplicar a nova classificação.
     campoQualidade.classList.remove(
         "excelente",
         "boa",
@@ -372,9 +299,10 @@ function atualizarAlertaQualidadeAr(qualidade) {
         "pessima"
     );
 
-    // Quando o cálculo do MQ-135 não é válido, não exibe uma classificação.
-    if (classificacao === "LEITURA_INVALIDA" || !CLASSIFICACOES_QUALIDADE_AR.includes(classificacao)) {
-
+    if (
+        classificacao === "LEITURA_INVALIDA" ||
+        !CLASSIFICACOES_QUALIDADE_AR.includes(classificacao)
+    ) {
         campoQualidade.textContent = classificacao === "LEITURA_INVALIDA"
             ? "Indisponível"
             : "--";
@@ -416,44 +344,24 @@ function atualizarAlertaQualidadeAr(qualidade) {
 // ======================================================
 
 function registrarMedicao(dados) {
-
     const horario = dados.ultima_atualizacao;
 
-    if (!horario) {
-        return;
-    }
-
-    // Ignora medições que já foram registradas.
-    if (horario === ultimaAtualizacaoRecebida) {
+    if (!horario || horario === ultimaAtualizacaoRecebida) {
         return;
     }
 
     const data = new Date(horario);
 
     if (Number.isNaN(data.getTime())) {
-
         console.error("Horário inválido recebido da API:", horario);
         return;
     }
 
-
-    // --------------------------------------------------
-    // VALIDACAO DOS VALORES DOS SENSORES
-    // --------------------------------------------------
-
-    // Os sensores meteorológicos principais continuam obrigatórios
-    // para registrar a medição. O campo ppm é opcional para manter
-    // compatibilidade com dados recebidos de firmwares anteriores.
-    const chaves = [
-        "temperatura",
-        "umidade",
-        "pressao"
-    ];
-
+    // Temperatura, umidade e pressão são obrigatórias para registrar o ponto.
+    const chaves = ["temperatura", "umidade", "pressao"];
     const valores = {};
 
     for (const chave of chaves) {
-
         const valor = dados[chave];
 
         if (
@@ -461,13 +369,11 @@ function registrarMedicao(dados) {
             valor === undefined ||
             !Number.isFinite(Number(valor))
         ) {
-
             console.error(
                 "Valor inválido recebido para o gráfico:",
                 chave,
                 valor
             );
-
             return;
         }
 
@@ -475,7 +381,6 @@ function registrarMedicao(dados) {
     }
 
     const ppmRecebido = dados.ppm;
-
     valores.ppm = (
         ppmRecebido !== null &&
         ppmRecebido !== undefined &&
@@ -484,40 +389,21 @@ function registrarMedicao(dados) {
         ? Number(Number(ppmRecebido).toFixed(1))
         : null;
 
-
-    // Atualiza a referência da última medição registrada.
     ultimaAtualizacaoRecebida = horario;
 
-
-    // Formata o horário para apresentação.
     const horarioFormatado = data.toLocaleTimeString("pt-BR", {
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit"
     });
 
-
-    // --------------------------------------------------
-    // ADICIONAR OS VALORES AO HISTORICO
-    // --------------------------------------------------
-
     historico.horarios.push(horarioFormatado);
-
     historico.temperatura.push(valores.temperatura);
-
     historico.umidade.push(valores.umidade);
-
     historico.pressao.push(valores.pressao);
-
     historico.ppm.push(valores.ppm);
 
-
-    // --------------------------------------------------
-    // LIMITAR A QUANTIDADE DE MEDICOES
-    // --------------------------------------------------
-
     if (historico.horarios.length > LIMITE_PONTOS) {
-
         historico.horarios.shift();
         historico.temperatura.shift();
         historico.umidade.shift();
@@ -525,13 +411,7 @@ function registrarMedicao(dados) {
         historico.ppm.shift();
     }
 
-
-    // --------------------------------------------------
-    // ATUALIZAR OS GRAFICOS
-    // --------------------------------------------------
-
     Object.keys(graficos).forEach(chave => {
-
         const grafico = graficos[chave];
 
         if (!grafico) {
@@ -539,9 +419,7 @@ function registrarMedicao(dados) {
         }
 
         grafico.data.labels = [...historico.horarios];
-
         grafico.data.datasets[0].data = [...historico[chave]];
-
         grafico.update("none");
     });
 }
@@ -552,7 +430,6 @@ function registrarMedicao(dados) {
 // ======================================================
 
 function atualizarElemento(id, valor, casasDecimais = null) {
-
     const elemento = document.getElementById(id);
 
     if (!elemento) {
@@ -561,19 +438,15 @@ function atualizarElemento(id, valor, casasDecimais = null) {
     }
 
     if (valor === null || valor === undefined) {
-
         elemento.textContent = "--";
         return;
     }
 
     if (casasDecimais !== null) {
-
         const numero = Number(valor);
-
         elemento.textContent = Number.isFinite(numero)
             ? numero.toFixed(casasDecimais)
             : "--";
-
         return;
     }
 
@@ -586,7 +459,6 @@ function atualizarElemento(id, valor, casasDecimais = null) {
 // ======================================================
 
 function atualizarStatus(tipo, mensagem) {
-
     const status = document.getElementById("status");
 
     if (!status) {
@@ -594,67 +466,45 @@ function atualizarStatus(tipo, mensagem) {
     }
 
     status.textContent = mensagem;
-
     status.classList.remove("ok", "erro");
 
     if (tipo) {
         status.classList.add(tipo);
     }
 }
-// ======================================================
-// VERIFICACAO DO STATUS DA ESTACAO ESP32
-// ======================================================
+
 
 // ======================================================
 // FORMATACAO DO TEMPO SEM ATUALIZACAO DA ESP32
 // ======================================================
 
 function formatarTempoSemAtualizacao(tempoMS) {
-
     const segundos = Math.floor(tempoMS / 1000);
 
-    // Menos de 1 minuto: segundos.
     if (segundos < 60) {
-
-        return segundos === 1
-            ? "1 segundo"
-            : `${segundos} segundos`;
+        return segundos === 1 ? "1 segundo" : `${segundos} segundos`;
     }
 
-    // Menos de 1 hora: minutos.
     const minutos = Math.floor(segundos / 60);
-
     if (segundos < 3600) {
-
-        return minutos === 1
-            ? "1 minuto"
-            : `${minutos} minutos`;
+        return minutos === 1 ? "1 minuto" : `${minutos} minutos`;
     }
 
-    // Menos de 1 dia: horas.
     const horas = Math.floor(segundos / 3600);
-
     if (segundos < 86400) {
-
-        return horas === 1
-            ? "1 hora"
-            : `${horas} horas`;
+        return horas === 1 ? "1 hora" : `${horas} horas`;
     }
 
-    // A partir de 1 dia: dias.
     const dias = Math.floor(segundos / 86400);
-
-    return dias === 1
-        ? "1 dia"
-        : `${dias} dias`;
+    return dias === 1 ? "1 dia" : `${dias} dias`;
 }
+
 
 // ======================================================
 // VERIFICACAO DO STATUS DA ESTACAO ESP32
 // ======================================================
 
 function atualizarStatusEstacao(ultimaAtualizacao, horarioServidor) {
-
     if (!ultimaAtualizacao) {
         atualizarStatus(
             "erro",
@@ -682,26 +532,17 @@ function atualizarStatusEstacao(ultimaAtualizacao, horarioServidor) {
         return;
     }
 
-    // Compara os dois horários fornecidos pelo servidor,
-    // sem depender do relógio do computador ou celular.
     const tempoMS = Math.max(
         0,
         dataServidor.getTime() - dataUltimaAtualizacao.getTime()
     );
 
-    // Considera a ESP32 ativa quando a última medição
-    // foi recebida há no máximo 10 segundos.
     if (tempoMS <= TEMPO_MAXIMO_SEM_DADOS) {
-        atualizarStatus(
-            "ok",
-            "ESP32 enviando dados • API conectada"
-        );
+        atualizarStatus("ok", "ESP32 enviando dados • API conectada");
         return;
     }
 
-    const tempoSemAtualizacao =
-        formatarTempoSemAtualizacao(tempoMS);
-
+    const tempoSemAtualizacao = formatarTempoSemAtualizacao(tempoMS);
     atualizarStatus(
         "erro",
         `API conectada • ESP32 sem atualização há ${tempoSemAtualizacao}`
@@ -714,8 +555,6 @@ function atualizarStatusEstacao(ultimaAtualizacao, horarioServidor) {
 // ======================================================
 
 async function atualizarDados() {
-
-    // Evita consultas simultâneas.
     if (consultaEmAndamento) {
         return;
     }
@@ -723,11 +562,6 @@ async function atualizarDados() {
     consultaEmAndamento = true;
 
     try {
-
-        // --------------------------------------------------
-        // 1. CONSULTA A API
-        // --------------------------------------------------
-
         const resposta = await fetch("/dados", {
             cache: "no-store"
         });
@@ -739,103 +573,239 @@ async function atualizarDados() {
         const dados = await resposta.json();
         const horarioServidor = resposta.headers.get("Date");
 
-
-        // --------------------------------------------------
-        // 2. ATUALIZACAO DOS CARTOES
-        // --------------------------------------------------
-
-        atualizarElemento(
-            "temperatura",
-            dados.temperatura,
-            2
-        );
-
-        atualizarElemento(
-            "umidade",
-            dados.umidade,
-            2
-        );
-
-        atualizarElemento(
-            "pressao",
-            dados.pressao,
-            2
-        );
-
-        // O LDR permanece como leitura digital 0 ou 1.
-        atualizarElemento(
-            "luminosidade",
-            dados.luminosidade
-        );
-
-        atualizarElemento(
-            "adc_mq135",
-            dados.adc_mq135,
-            2
-        );
-
-        atualizarElemento(
-            "ppm",
-            dados.ppm,
-            1
-        );
-
-        atualizarElemento(
-            "indicador_ppm_estimado",
-            dados.indicador_ppm_estimado
-        );
-
-        // --------------------------------------------------
-        // 3. ATUALIZACAO DO INDICADOR E DO ALERTA
-        // --------------------------------------------------
+        atualizarElemento("temperatura", dados.temperatura, 2);
+        atualizarElemento("umidade", dados.umidade, 2);
+        atualizarElemento("pressao", dados.pressao, 2);
+        atualizarElemento("luminosidade", dados.luminosidade);
+        atualizarElemento("adc_mq135", dados.adc_mq135, 2);
+        atualizarElemento("ppm", dados.ppm, 1);
+        atualizarElemento("indicador_ppm_estimado", dados.indicador_ppm_estimado);
 
         atualizarAlertaQualidadeAr(dados.indicador_ppm_estimado);
-
-
-        // --------------------------------------------------
-        // 4. REGISTRO DA MEDICAO NOS GRAFICOS
-        // --------------------------------------------------
-
         registrarMedicao(dados);
-
-
-// --------------------------------------------------
-// 5. ATUALIZACAO DO STATUS
-// --------------------------------------------------
-
-atualizarStatusEstacao(dados.ultima_atualizacao,horarioServidor);
+        atualizarStatusEstacao(dados.ultima_atualizacao, horarioServidor);
 
     } catch (erro) {
-
         atualizarStatus(
             "erro",
             "Falha ao carregar os dados. Tentando novamente..."
         );
-
         console.error("Erro ao consultar a API:", erro);
 
     } finally {
-
         consultaEmAndamento = false;
     }
 }
 
 
 // ======================================================
-// INICIALIZACAO DO SISTEMA
+// INICIALIZACAO CONDICIONAL DA DASHBOARD
 // ======================================================
 
-// Inicializa os gráficos.
-inicializarGraficos();
+// Este arquivo também é carregado pelo monitor MQTT.
+// Só inicializa gráficos, mapa e consulta /dados quando
+// encontra elementos próprios da dashboard principal.
+if (document.getElementById("graficoTemperatura")) {
+    inicializarGraficos();
+    inicializarMapa();
+    inicializarAlertaQualidadeAr();
+    atualizarDados();
+    window.setInterval(atualizarDados, 1000);
+}
 
-// Inicializa o mapa.
-inicializarMapa();
 
-// Cria a área de alerta da qualidade do ar.
-inicializarAlertaQualidadeAr();
+// ======================================================
+// MONITOR MQTT - FUNCOES ISOLADAS DA DASHBOARD
+// ======================================================
 
-// Realiza a primeira consulta à API.
-atualizarDados();
+(function iniciarMonitorMQTT() {
+    const raizMonitor = document.getElementById("mqtt-monitor-page");
 
-// Continua consultando a API a cada segundo.
-setInterval(atualizarDados, 1000);
+    // Na dashboard principal, não executa nenhuma rotina do monitor.
+    if (!raizMonitor) {
+        return;
+    }
+
+    const elMonitor = (id) => document.getElementById(id);
+
+    function formatarDataMQTT(valor) {
+        if (!valor) {
+            return "—";
+        }
+
+        const data = new Date(valor);
+        if (Number.isNaN(data.getTime())) {
+            return valor;
+        }
+
+        return data.toLocaleString("pt-BR", {
+            timeZone: "America/Sao_Paulo"
+        });
+    }
+
+    function atualizarStatusMQTT(status) {
+        const conectado = status.conectado === true;
+        const inscrito = status.assinatura_confirmada === true;
+        const led = elMonitor("mqttConnectionLed");
+        const texto = elMonitor("mqttConnectionText");
+        const subtitulo = elMonitor("mqttConnectionSubtext");
+        const badge = elMonitor("mqttSubscriptionBadge");
+
+        if (!led || !texto || !subtitulo || !badge) {
+            return;
+        }
+
+        led.className = "mqtt-led " + (
+            conectado && inscrito ? "online" : "offline"
+        );
+
+        texto.textContent = conectado
+            ? "Backend conectado ao broker MQTT"
+            : "Backend desconectado do broker MQTT";
+
+        subtitulo.textContent = conectado
+            ? `Broker ${status.broker || "—"} · tópico ${status.topico || "—"}`
+            : (status.ultimo_erro_mqtt || "Aguardando restabelecimento da conexão");
+
+        badge.className = "mqtt-pill " + (inscrito ? "ok" : "bad");
+        badge.textContent = inscrito
+            ? `Inscrição confirmada · ${status.codigo_assinatura || "QoS 0"}`
+            : "Inscrição não confirmada";
+
+        elMonitor("mqttMessageCount").textContent =
+            Number(status.mensagens_mqtt_recebidas || 0).toLocaleString("pt-BR");
+        elMonitor("mqttLastMessage").textContent =
+            formatarDataMQTT(status.ultima_mensagem_recebida);
+        elMonitor("mqttLastResult").textContent =
+            status.ultimo_resultado_processamento || "Aguardando mensagens";
+        elMonitor("mqttBrokerName").textContent = status.broker || "—";
+        elMonitor("mqttBrokerPort").textContent = `Porta TCP ${status.porta ?? "—"}`;
+        elMonitor("mqttTopicValue").textContent = status.topico || "—";
+        elMonitor("mqttUpdatedAt").textContent =
+            `Status consultado em ${new Date().toLocaleTimeString("pt-BR")} · atualização automática a cada 1,5 s`;
+    }
+
+    function criarMensagemMQTT(item) {
+        const article = document.createElement("article");
+        article.className = "mqtt-message";
+
+        const topo = document.createElement("div");
+        topo.className = "mqtt-message-top";
+
+        const horario = document.createElement("span");
+        horario.className = "mqtt-message-time";
+        horario.textContent = formatarDataMQTT(item.recebida_em);
+
+        const badge = document.createElement("span");
+        const validada = item.resultado === "validada e armazenada";
+        badge.className = "mqtt-pill " + (validada ? "ok" : "bad");
+        badge.textContent = item.resultado || "recebida";
+        topo.append(horario, badge);
+
+        const topico = document.createElement("div");
+        topico.className = "mqtt-message-topic";
+        topico.textContent = "Tópico: " + (item.topico || "—");
+
+        const payload = document.createElement("pre");
+        try {
+            payload.textContent = JSON.stringify(
+                JSON.parse(item.payload || ""),
+                null,
+                2
+            );
+        } catch (_) {
+            payload.textContent = item.payload || "Payload vazio";
+        }
+
+        if (item.payload_truncado) {
+            payload.textContent += "\n… conteúdo truncado para exibição";
+        }
+
+        article.append(topo, topico, payload);
+        return article;
+    }
+
+    function atualizarMensagensMQTT(mensagens) {
+        const lista = elMonitor("mqttMessageList");
+
+        if (!lista) {
+            return;
+        }
+
+        lista.replaceChildren();
+        elMonitor("mqttHistoryCount").textContent =
+            `${mensagens.length} ${mensagens.length === 1 ? "mensagem" : "mensagens"}`;
+
+        if (!mensagens.length) {
+            const vazio = document.createElement("div");
+            vazio.className = "mqtt-empty";
+            vazio.textContent =
+                "Ainda não foram recebidas mensagens MQTT neste processo.";
+            lista.appendChild(vazio);
+            return;
+        }
+
+        mensagens.forEach(item => {
+            lista.appendChild(criarMensagemMQTT(item));
+        });
+    }
+
+    async function atualizarMonitorMQTT() {
+        try {
+            const [resStatus, resMensagens] = await Promise.all([
+                fetch("/mqtt-status", { cache: "no-store" }),
+                fetch("/mqtt-mensagens", { cache: "no-store" })
+            ]);
+
+            if (!resStatus.ok || !resMensagens.ok) {
+                throw new Error("Falha ao consultar os dados do monitor.");
+            }
+
+            const [status, mensagens] = await Promise.all([
+                resStatus.json(),
+                resMensagens.json()
+            ]);
+
+            atualizarStatusMQTT(status);
+            atualizarMensagensMQTT(mensagens);
+
+        } catch (erro) {
+            const led = elMonitor("mqttConnectionLed");
+            const texto = elMonitor("mqttConnectionText");
+            const subtitulo = elMonitor("mqttConnectionSubtext");
+            const badge = elMonitor("mqttSubscriptionBadge");
+
+            if (led) led.className = "mqtt-led offline";
+            if (texto) texto.textContent = "Não foi possível consultar o monitor";
+            if (subtitulo) subtitulo.textContent = erro.message;
+            if (badge) {
+                badge.className = "mqtt-pill bad";
+                badge.textContent = "Falha de consulta";
+            }
+        }
+    }
+
+    function configurarBotoesCopiarMQTT() {
+        raizMonitor.querySelectorAll("button[data-copy]").forEach(botao => {
+            botao.addEventListener("click", async () => {
+                const valor = botao.getAttribute("data-copy");
+                const textoOriginal = botao.textContent;
+
+                try {
+                    await navigator.clipboard.writeText(valor);
+                    botao.textContent = "Copiado!";
+                } catch (_) {
+                    botao.textContent = "Não foi possível copiar";
+                }
+
+                window.setTimeout(() => {
+                    botao.textContent = textoOriginal;
+                }, 1400);
+            });
+        });
+    }
+
+    configurarBotoesCopiarMQTT();
+    atualizarMonitorMQTT();
+    window.setInterval(atualizarMonitorMQTT, 1500);
+})();

@@ -4,6 +4,7 @@
 
 from flask import Flask, jsonify, request, render_template
 from datetime import datetime, timezone
+from collections import deque
 import json
 import math
 import os
@@ -52,6 +53,8 @@ ultimo_resultado_processamento = None
 ultimo_erro_mqtt = None
 ultima_mensagem_mqtt = None  # Ultima mensagem MQTT validada e armazenada.
 cliente_mqtt = None
+# Historico curto em memoria para a pagina publica de monitoramento.
+historico_mqtt = deque(maxlen=30)
 
 # Protege os dados compartilhados entre a thread MQTT e as requisicoes Flask.
 trava_dados = threading.RLock()
@@ -450,19 +453,29 @@ def ao_receber_mqtt(cliente, userdata, mensagem):
     global ultima_mensagem_recebida, ultimo_topico_recebido
     global ultimo_resultado_processamento, ultimo_erro_mqtt
 
-    # Registra a chegada antes de decodificar ou validar o conteudo.
-    # Assim, /mqtt-status diferencia ausencia de mensagens de rejeicao.
+    instante_recebimento = datetime.now(timezone.utc).isoformat()
+    conteudo = mensagem.payload.decode("utf-8", errors="replace")
+
+    # Mantem um historico limitado para a pagina publica. O payload e exibido
+    # como texto no navegador, nunca interpretado como HTML.
+    registro = {
+        "recebida_em": instante_recebimento,
+        "topico": mensagem.topic,
+        "payload": conteudo[:8000],
+        "payload_truncado": len(conteudo) > 8000,
+        "resultado": "recebida; processando"
+    }
+
     with trava_dados:
         mqtt_mensagens_recebidas += 1
-        ultima_mensagem_recebida = datetime.now(timezone.utc).isoformat()
+        ultima_mensagem_recebida = instante_recebimento
         ultimo_topico_recebido = mensagem.topic
         ultimo_resultado_processamento = "recebida; processando"
         ultimo_erro_mqtt = None
+        historico_mqtt.appendleft(registro)
 
     try:
-        conteudo = mensagem.payload.decode("utf-8")
         novos_dados = json.loads(conteudo)
-
         resposta, status = processar_dados_recebidos(novos_dados)
 
         with trava_dados:
@@ -470,9 +483,12 @@ def ao_receber_mqtt(cliente, userdata, mensagem):
                 ultima_mensagem_mqtt = datetime.now(timezone.utc).isoformat()
                 ultimo_resultado_processamento = "validada e armazenada"
                 ultimo_erro_mqtt = None
+                registro["resultado"] = "validada e armazenada"
             else:
                 ultimo_resultado_processamento = "recebida, mas rejeitada na validacao"
                 ultimo_erro_mqtt = json.dumps(resposta, ensure_ascii=False)
+                registro["resultado"] = "rejeitada na validacao"
+                registro["detalhes"] = resposta
 
         if status == 200:
             app.logger.warning(
@@ -485,17 +501,20 @@ def ao_receber_mqtt(cliente, userdata, mensagem):
                 resposta
             )
 
-    except (UnicodeDecodeError, json.JSONDecodeError) as erro:
+    except json.JSONDecodeError as erro:
         with trava_dados:
             ultimo_resultado_processamento = "recebida, mas nao e JSON valido"
             ultimo_erro_mqtt = str(erro)
+            registro["resultado"] = "JSON invalido"
+            registro["detalhes"] = str(erro)
         app.logger.warning("MQTT: payload recebido nao contem JSON valido: %s", erro)
     except Exception as erro:
         with trava_dados:
             ultimo_resultado_processamento = "erro durante o processamento"
             ultimo_erro_mqtt = str(erro)
+            registro["resultado"] = "erro durante o processamento"
+            registro["detalhes"] = str(erro)
         app.logger.exception("MQTT: erro ao processar mensagem recebida.")
-
 
 # ==========================================================
 # INICIALIZACAO DO CLIENTE MQTT
@@ -597,6 +616,21 @@ def status_mqtt():
         }
 
     return jsonify(resposta)
+
+
+@app.route("/mqtt-mensagens")
+def mensagens_mqtt():
+    """Retorna as ultimas mensagens recebidas para o monitor publico."""
+    with trava_dados:
+        resposta = list(historico_mqtt)
+    return jsonify(resposta)
+
+
+@app.route("/mqtt-monitor")
+def monitor_mqtt():
+    """Pagina publica, somente leitura, de acompanhamento do MQTT."""
+    return render_template("mqtt_monitor.html")
+
 
 # ==========================================================
 # EXECUCAO LOCAL DA APLICACAO

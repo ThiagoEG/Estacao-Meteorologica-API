@@ -1,6 +1,5 @@
-
 /* ==========================================================
-   Estação Meteorológica ESP32 - versão estilizada
+   Estação Meteorológica ESP32 - estilo da dashboard
    ========================================================== */
 
 :root {
@@ -68,7 +67,7 @@ body::after {
     }
 }
 
-/* ---------- Cabeçalho ---------- */
+/* ---------- Cabeçalho da dashboard ---------- */
 
 header {
     text-align: center;
@@ -167,14 +166,10 @@ main {
     display: none;
 }
 
-/* Ícone de atenção */
-
 .alerta-ar::before {
     display: inline-block;
     margin-right: 10px;
 }
-
-/* Classificação moderada */
 
 .alerta-ar.moderada {
     color: #fbbf24;
@@ -186,8 +181,6 @@ main {
     content: "⚠️";
 }
 
-/* Classificação ruim */
-
 .alerta-ar.ruim {
     color: #f87171;
     background: rgba(248, 113, 113, 0.12);
@@ -197,8 +190,6 @@ main {
 .alerta-ar.ruim::before {
     content: "🚨";
 }
-
-/* Classificação péssima */
 
 .alerta-ar.pessima {
     color: #f87171;
@@ -211,16 +202,9 @@ main {
     content: "🚨";
 }
 
-/* Animação do fundo do status */
-
 @keyframes pulsar {
-    0%, 100% {
-        opacity: 1;
-    }
-
-    50% {
-        opacity: 0.25;
-    }
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.25; }
 }
 
 /* ---------- Cartões ---------- */
@@ -233,7 +217,6 @@ main {
 
 .card {
     --c: #67e8f9;
-
     position: relative;
     overflow: hidden;
     padding: 28px 26px;
@@ -299,8 +282,6 @@ main > .cards:first-of-type > .card:nth-child(5) {
     --icone: "🍃";
 }
 
-/* ---------- Títulos dos cartões ---------- */
-
 .card h2 {
     position: relative;
     display: flex;
@@ -327,8 +308,6 @@ main > .cards:first-of-type > .card:nth-child(5) {
     border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
 }
 
-/* ---------- Valores dos sensores ---------- */
-
 .card p {
     position: relative;
     display: flex;
@@ -353,9 +332,7 @@ main > .cards:first-of-type > .card:nth-child(5) {
     color: var(--muted);
 }
 
-/* ---------- Classificação da qualidade do ar ---------- */
-
-.card p+p {
+.card p + p {
     margin-top: 16px;
     padding-top: 14px;
     border-top: 1px solid var(--glass-border);
@@ -462,8 +439,6 @@ main > .cards + .cards .card h2::before {
     font-size: 0.8rem;
 }
 
-/* ---------- Rodapé ---------- */
-
 footer {
     padding: 22px;
     text-align: center;
@@ -474,11 +449,10 @@ footer {
 }
 
 /* ==========================================================
-   RESPONSIVIDADE
+   RESPONSIVIDADE DA DASHBOARD
    ========================================================== */
 
 @media (max-width: 600px) {
-
     header {
         padding-top: 36px;
     }
@@ -502,5 +476,417 @@ footer {
 
     .card p:first-of-type span:first-child {
         font-size: 2.7rem;
+    }
+}
+
+
+/* ==========================================================
+   MONITOR MQTT - ESTILOS ADICIONAIS
+   Escopo isolado para não interferir na dashboard principal.
+   ========================================================== */
+
+#mqtt-monitor-page {
+    --mqtt-bg: #080d18;
+    --mqtt-panel: #111a2b;
+    --mqtt-panel-2: #162238;
+    --mqtt-line: rgba(148, 163, 184, .18);
+    --mqtt-text: #eef4ff;
+    --mqtt-muted: #9aabc5;
+    --mqtt-cyan: #67e8f9;
+    --mqtt-green: #4ade80;
+    --mqtt-red: #fb7185;
+    --mqtt-amber: #fbbf24;
+    color: var(--mqtt-text);
+    background: radial-gradient(circle at 10% 0%, #172846 0, transparent 36%), var(--mqtt-bg);
+}
+
+#mqtt-monitor-page::before,
+#mqtt-monitor-page::after {
+    opacity: .18;
+}
+
+#mqtt-monitor-page .mqtt-wrap {
+    width: min(1120px, calc(100% - 32px));
+    margin-left: auto;
+    margin-right: auto;
+}
+
+#mqtt-monitor-page .mqtt-header {
+    padding: 34px 0 22px;
+    text-align: left;
+}
+
+#mqtt-monitor-page .mqtt-eyebrow {
+    color: var(--mqtt-cyan);
+    font-size: .76rem;
+    font-weight: 800;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+
+#mqtt-monitor-page .mqtt-header h1 {
+    margin: 8px 0;
+    font-size: clamp(1.8rem, 4vw, 2.65rem);
+    letter-spacing: -.04em;
+}
+
+#mqtt-monitor-page .mqtt-header .mqtt-subtitle {
+    max-width: 760px;
+    margin: 0;
+    color: var(--mqtt-muted);
+    font-size: 1rem;
+    letter-spacing: normal;
+    line-height: 1.6;
+    text-transform: none;
+}
+
+#mqtt-monitor-page .mqtt-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+#mqtt-monitor-page .mqtt-button,
+#mqtt-monitor-page button.mqtt-button,
+#mqtt-monitor-page button.mqtt-copy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 9px 14px;
+    border: 1px solid var(--mqtt-line);
+    border-radius: 10px;
+    color: var(--mqtt-text);
+    background: #17243a;
+    text-decoration: none;
+    font: inherit;
+    font-size: .9rem;
+    cursor: pointer;
+}
+
+#mqtt-monitor-page .mqtt-button.primary {
+    border-color: rgba(103, 232, 249, .35);
+    background: rgba(8, 145, 178, .18);
+}
+
+#mqtt-monitor-page .mqtt-button:hover,
+#mqtt-monitor-page button.mqtt-copy:hover {
+    filter: brightness(1.15);
+}
+
+#mqtt-monitor-page .mqtt-button:focus-visible,
+#mqtt-monitor-page button.mqtt-copy:focus-visible {
+    outline: 2px solid var(--mqtt-cyan);
+    outline-offset: 3px;
+}
+
+#mqtt-monitor-page .mqtt-main {
+    flex: 1;
+    width: min(1120px, calc(100% - 32px));
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 10px 0 46px;
+}
+
+#mqtt-monitor-page .mqtt-panel {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--mqtt-line);
+    border-radius: 16px;
+    background: linear-gradient(145deg, rgba(22, 34, 56, .96), rgba(14, 23, 39, .96));
+    box-shadow: 0 14px 42px rgba(0, 0, 0, .16);
+}
+
+#mqtt-monitor-page .mqtt-section-title {
+    margin: 0 0 14px;
+    color: var(--mqtt-text);
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+#mqtt-monitor-page .mqtt-section-title::before {
+    display: none;
+}
+
+#mqtt-monitor-page .mqtt-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+#mqtt-monitor-page .mqtt-status-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+#mqtt-monitor-page .mqtt-led {
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+    border-radius: 50%;
+    background: var(--mqtt-amber);
+    box-shadow: 0 0 0 5px rgba(251, 191, 36, .1);
+}
+
+#mqtt-monitor-page .mqtt-led.online {
+    background: var(--mqtt-green);
+    box-shadow: 0 0 0 5px rgba(74, 222, 128, .11);
+}
+
+#mqtt-monitor-page .mqtt-led.offline {
+    background: var(--mqtt-red);
+    box-shadow: 0 0 0 5px rgba(251, 113, 133, .11);
+}
+
+#mqtt-monitor-page .mqtt-status-name {
+    font-weight: 800;
+}
+
+#mqtt-monitor-page .mqtt-muted {
+    color: var(--mqtt-muted);
+}
+
+#mqtt-monitor-page .mqtt-small {
+    font-size: .82rem;
+}
+
+#mqtt-monitor-page .mqtt-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 5px 10px;
+    background: rgba(251, 191, 36, .12);
+    color: var(--mqtt-amber);
+    font-size: .75rem;
+    font-weight: 800;
+}
+
+#mqtt-monitor-page .mqtt-pill.ok {
+    color: var(--mqtt-green);
+    background: rgba(74, 222, 128, .12);
+}
+
+#mqtt-monitor-page .mqtt-pill.bad {
+    color: var(--mqtt-red);
+    background: rgba(251, 113, 133, .12);
+}
+
+#mqtt-monitor-page .mqtt-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+}
+
+#mqtt-monitor-page .mqtt-metric {
+    min-width: 0;
+    padding: 15px;
+    border: 1px solid var(--mqtt-line);
+    border-radius: 12px;
+    background: rgba(8, 13, 24, .34);
+}
+
+#mqtt-monitor-page .mqtt-metric-label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--mqtt-muted);
+    font-size: .77rem;
+}
+
+#mqtt-monitor-page .mqtt-metric-value {
+    overflow-wrap: anywhere;
+    color: var(--mqtt-text);
+    font-size: clamp(1.15rem, 2vw, 1.55rem);
+    font-weight: 800;
+    letter-spacing: -.03em;
+}
+
+#mqtt-monitor-page .mqtt-metric-value-compact {
+    font-size: 1rem;
+}
+
+#mqtt-monitor-page .mqtt-metric-detail {
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+    color: var(--mqtt-muted);
+    font-size: .75rem;
+}
+
+#mqtt-monitor-page .mqtt-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(300px, .75fr);
+    gap: 14px;
+    margin-top: 14px;
+}
+
+#mqtt-monitor-page .mqtt-connection-list {
+    display: grid;
+    gap: 10px;
+}
+
+#mqtt-monitor-page .mqtt-config-line {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--mqtt-line);
+}
+
+#mqtt-monitor-page .mqtt-config-line:last-child {
+    border-bottom: 0;
+}
+
+#mqtt-monitor-page .mqtt-config-label {
+    color: var(--mqtt-muted);
+    font-size: .82rem;
+}
+
+#mqtt-monitor-page code {
+    overflow-wrap: anywhere;
+    color: #c8f6ff;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: .82rem;
+}
+
+#mqtt-monitor-page button.mqtt-copy {
+    min-height: 32px;
+    padding: 5px 9px;
+    font-size: .76rem;
+}
+
+#mqtt-monitor-page .mqtt-steps {
+    margin: 13px 0 0;
+    padding-left: 20px;
+    color: var(--mqtt-muted);
+    font-size: .88rem;
+    line-height: 1.65;
+}
+
+#mqtt-monitor-page .mqtt-steps strong {
+    color: var(--mqtt-text);
+}
+
+#mqtt-monitor-page .mqtt-messages-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+#mqtt-monitor-page .mqtt-message-list {
+    display: grid;
+    gap: 10px;
+}
+
+#mqtt-monitor-page .mqtt-message {
+    min-width: 0;
+    padding: 13px;
+    border: 1px solid var(--mqtt-line);
+    border-radius: 12px;
+    background: rgba(8, 13, 24, .34);
+}
+
+#mqtt-monitor-page .mqtt-message-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+#mqtt-monitor-page .mqtt-message-time {
+    color: var(--mqtt-muted);
+    font-size: .76rem;
+}
+
+#mqtt-monitor-page .mqtt-message-topic {
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
+    color: var(--mqtt-cyan);
+    font-size: .78rem;
+}
+
+#mqtt-monitor-page pre {
+    max-height: 260px;
+    margin: 0;
+    padding: 12px;
+    overflow: auto;
+    border-radius: 9px;
+    background: #070c15;
+    color: #dbeafe;
+    font-size: .78rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#mqtt-monitor-page .mqtt-empty {
+    padding: 28px 14px;
+    border: 1px dashed var(--mqtt-line);
+    border-radius: 12px;
+    color: var(--mqtt-muted);
+    text-align: center;
+}
+
+#mqtt-monitor-page .mqtt-foot {
+    margin-top: 14px;
+    color: var(--mqtt-muted);
+    font-size: .78rem;
+    line-height: 1.55;
+}
+
+#mqtt-monitor-page .mqtt-error {
+    color: var(--mqtt-red);
+}
+
+@media (max-width: 820px) {
+    #mqtt-monitor-page .mqtt-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #mqtt-monitor-page .mqtt-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 520px) {
+    #mqtt-monitor-page .mqtt-wrap,
+    #mqtt-monitor-page .mqtt-main {
+        width: calc(100% - 22px);
+    }
+
+    #mqtt-monitor-page .mqtt-header {
+        padding-top: 24px;
+    }
+
+    #mqtt-monitor-page .mqtt-panel {
+        padding: 15px;
+    }
+
+    #mqtt-monitor-page .mqtt-grid {
+        gap: 9px;
+    }
+
+    #mqtt-monitor-page .mqtt-metric {
+        padding: 12px;
+    }
+
+    #mqtt-monitor-page .mqtt-config-line {
+        grid-template-columns: 78px minmax(0, 1fr);
+    }
+
+    #mqtt-monitor-page .mqtt-config-line button {
+        grid-column: 2;
+        justify-self: start;
     }
 }
