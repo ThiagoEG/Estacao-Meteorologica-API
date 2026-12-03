@@ -39,9 +39,18 @@ MQTT_CLIENT_ID = os.environ.get(
 )
 MQTT_KEEPALIVE = 60
 
-# Estado da conexao MQTT e horario da ultima mensagem recebida.
+# Estado detalhado da conexao, inscricao e recebimento MQTT.
 mqtt_conectado = False
-ultima_mensagem_mqtt = None
+mqtt_assinatura_solicitada = False
+mqtt_assinatura_confirmada = False
+mqtt_codigo_assinatura = None
+mqtt_mid_assinatura = None
+mqtt_mensagens_recebidas = 0
+ultima_mensagem_recebida = None
+ultimo_topico_recebido = None
+ultimo_resultado_processamento = None
+ultimo_erro_mqtt = None
+ultima_mensagem_mqtt = None  # Ultima mensagem MQTT validada e armazenada.
 cliente_mqtt = None
 
 # Protege os dados compartilhados entre a thread MQTT e as requisicoes Flask.
@@ -356,34 +365,99 @@ def processar_dados_recebidos(novos_dados):
 
 def ao_conectar_mqtt(cliente, userdata, flags, reason_code, properties):
     global mqtt_conectado
+    global mqtt_assinatura_solicitada, mqtt_assinatura_confirmada
+    global mqtt_codigo_assinatura, mqtt_mid_assinatura, ultimo_erro_mqtt
 
     if not reason_code.is_failure:
         mqtt_conectado = True
+        mqtt_assinatura_confirmada = False
+
         resultado, identificador = cliente.subscribe(MQTT_TOPIC, qos=0)
-        app.logger.info(
-            "Conectado ao broker MQTT. Assinatura solicitada para %s "
-            "(resultado=%s, mid=%s).",
-            MQTT_TOPIC,
-            resultado,
-            identificador
-        )
+        mqtt_mid_assinatura = identificador
+        mqtt_assinatura_solicitada = (resultado == mqtt.MQTT_ERR_SUCCESS)
+        mqtt_codigo_assinatura = str(resultado)
+
+        if mqtt_assinatura_solicitada:
+            app.logger.warning(
+                "MQTT: conectado ao broker; solicitada assinatura do topico %s "
+                "(mid=%s). Aguardando confirmacao SUBACK.",
+                MQTT_TOPIC,
+                identificador
+            )
+        else:
+            ultimo_erro_mqtt = (
+                f"Falha ao solicitar assinatura MQTT: codigo {resultado}."
+            )
+            app.logger.error(ultimo_erro_mqtt)
     else:
         mqtt_conectado = False
-        app.logger.error("Broker recusou a conexao MQTT: %s", reason_code)
+        mqtt_assinatura_solicitada = False
+        mqtt_assinatura_confirmada = False
+        ultimo_erro_mqtt = f"Broker recusou a conexao MQTT: {reason_code}"
+        app.logger.error(ultimo_erro_mqtt)
 
 
-def ao_desconectar_mqtt(cliente, userdata, disconnect_flags, reason_code, properties):
-    global mqtt_conectado
+def ao_confirmar_assinatura_mqtt(
+    cliente, userdata, identificador, codigos_razao, propriedades
+):
+    global mqtt_assinatura_confirmada, mqtt_codigo_assinatura, ultimo_erro_mqtt
+
+    codigos = list(codigos_razao or [])
+    falhas = [
+        str(codigo)
+        for codigo in codigos
+        if getattr(codigo, "is_failure", False)
+    ]
+
+    mqtt_codigo_assinatura = ", ".join(str(codigo) for codigo in codigos)
+    mqtt_assinatura_confirmada = bool(codigos) and not falhas
+
+    if mqtt_assinatura_confirmada:
+        ultimo_erro_mqtt = None
+        app.logger.warning(
+            "MQTT: inscricao confirmada pelo broker (SUBACK). "
+            "topico=%s, mid=%s, QoS concedido=%s.",
+            MQTT_TOPIC,
+            identificador,
+            mqtt_codigo_assinatura
+        )
+    else:
+        ultimo_erro_mqtt = (
+            "Broker nao confirmou a inscricao MQTT. "
+            f"mid={identificador}; codigos={mqtt_codigo_assinatura or 'nenhum'}."
+        )
+        app.logger.error(ultimo_erro_mqtt)
+
+
+def ao_desconectar_mqtt(
+    cliente, userdata, disconnect_flags, reason_code, properties
+):
+    global mqtt_conectado, mqtt_assinatura_confirmada, ultimo_erro_mqtt
     mqtt_conectado = False
-    app.logger.warning("Conexao MQTT encerrada: %s", reason_code)
+    mqtt_assinatura_confirmada = False
+    ultimo_erro_mqtt = f"Conexao MQTT encerrada: {reason_code}"
+    app.logger.warning(ultimo_erro_mqtt)
 
 
 def ao_falhar_conexao_mqtt(cliente, userdata):
-    app.logger.warning("Falha ao estabelecer conexao inicial com o broker MQTT.")
+    global ultimo_erro_mqtt
+    ultimo_erro_mqtt = "Falha ao estabelecer conexao inicial com o broker MQTT."
+    app.logger.warning(ultimo_erro_mqtt)
 
 
 def ao_receber_mqtt(cliente, userdata, mensagem):
-    global ultima_mensagem_mqtt
+    global ultima_mensagem_mqtt, mqtt_mensagens_recebidas
+    global ultima_mensagem_recebida, ultimo_topico_recebido
+    global ultimo_resultado_processamento, ultimo_erro_mqtt
+
+    # Registra a chegada antes de decodificar ou validar o conteudo.
+    # Assim, /mqtt-status diferencia ausencia de mensagens de rejeicao.
+    with trava_dados:
+        mqtt_mensagens_recebidas += 1
+        ultima_mensagem_recebida = datetime.now(timezone.utc).isoformat()
+        ultimo_topico_recebido = mensagem.topic
+        ultimo_resultado_processamento = "recebida; processando"
+        ultimo_erro_mqtt = None
 
     try:
         conteudo = mensagem.payload.decode("utf-8")
@@ -391,24 +465,36 @@ def ao_receber_mqtt(cliente, userdata, mensagem):
 
         resposta, status = processar_dados_recebidos(novos_dados)
 
-        if status == 200:
-            with trava_dados:
+        with trava_dados:
+            if status == 200:
                 ultima_mensagem_mqtt = datetime.now(timezone.utc).isoformat()
+                ultimo_resultado_processamento = "validada e armazenada"
+                ultimo_erro_mqtt = None
+            else:
+                ultimo_resultado_processamento = "recebida, mas rejeitada na validacao"
+                ultimo_erro_mqtt = json.dumps(resposta, ensure_ascii=False)
 
-            app.logger.info(
-                "Mensagem MQTT recebida e validada no topico %s.",
+        if status == 200:
+            app.logger.warning(
+                "MQTT: mensagem recebida e validada no topico %s.",
                 mensagem.topic
             )
         else:
             app.logger.warning(
-                "Mensagem MQTT rejeitada: %s",
+                "MQTT: mensagem recebida, mas rejeitada: %s",
                 resposta
             )
 
     except (UnicodeDecodeError, json.JSONDecodeError) as erro:
-        app.logger.warning("Payload MQTT nao contem JSON valido: %s", erro)
-    except Exception:
-        app.logger.exception("Erro ao processar mensagem MQTT.")
+        with trava_dados:
+            ultimo_resultado_processamento = "recebida, mas nao e JSON valido"
+            ultimo_erro_mqtt = str(erro)
+        app.logger.warning("MQTT: payload recebido nao contem JSON valido: %s", erro)
+    except Exception as erro:
+        with trava_dados:
+            ultimo_resultado_processamento = "erro durante o processamento"
+            ultimo_erro_mqtt = str(erro)
+        app.logger.exception("MQTT: erro ao processar mensagem recebida.")
 
 
 # ==========================================================
@@ -425,6 +511,7 @@ def iniciar_cliente_mqtt():
     )
 
     cliente.on_connect = ao_conectar_mqtt
+    cliente.on_subscribe = ao_confirmar_assinatura_mqtt
     cliente.on_disconnect = ao_desconectar_mqtt
     cliente.on_connect_fail = ao_falhar_conexao_mqtt
     cliente.on_message = ao_receber_mqtt
@@ -440,10 +527,12 @@ def iniciar_cliente_mqtt():
         )
         cliente.loop_start()
         cliente_mqtt = cliente
-        app.logger.info(
-            "Cliente MQTT iniciado. Broker=%s, topico=%s",
+        app.logger.warning(
+            "MQTT: cliente iniciado. Broker=%s, porta=%s, topico=%s, client_id=%s.",
             MQTT_BROKER,
-            MQTT_TOPIC
+            MQTT_PORT,
+            MQTT_TOPIC,
+            MQTT_CLIENT_ID
         )
     except Exception:
         app.logger.exception("Nao foi possivel iniciar o cliente MQTT.")
@@ -490,16 +579,24 @@ def status_mqtt():
     )
 
     with trava_dados:
-        ultima_mensagem = ultima_mensagem_mqtt
+        resposta = {
+            "conectado": conectado,
+            "broker": MQTT_BROKER,
+            "porta": MQTT_PORT,
+            "topico": MQTT_TOPIC,
+            "assinatura_solicitada": mqtt_assinatura_solicitada,
+            "assinatura_confirmada": mqtt_assinatura_confirmada,
+            "codigo_assinatura": mqtt_codigo_assinatura,
+            "mid_assinatura": mqtt_mid_assinatura,
+            "mensagens_mqtt_recebidas": mqtt_mensagens_recebidas,
+            "ultima_mensagem_recebida": ultima_mensagem_recebida,
+            "ultimo_topico_recebido": ultimo_topico_recebido,
+            "ultimo_resultado_processamento": ultimo_resultado_processamento,
+            "ultimo_erro_mqtt": ultimo_erro_mqtt,
+            "ultima_mensagem_mqtt": ultima_mensagem_mqtt
+        }
 
-    return jsonify({
-        "conectado": conectado,
-        "broker": MQTT_BROKER,
-        "porta": MQTT_PORT,
-        "topico": MQTT_TOPIC,
-        "ultima_mensagem_mqtt": ultima_mensagem
-    })
-
+    return jsonify(resposta)
 
 # ==========================================================
 # INICIALIZACAO DO MQTT NO PROCESSO WEB
