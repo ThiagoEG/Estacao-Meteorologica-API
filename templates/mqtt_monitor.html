@@ -1,90 +1,65 @@
+
 <!--
-    Define que este documento utiliza HTML5.
-    Isso permite que o navegador interprete corretamente a estrutura da página.
+    Declara o uso do HTML5, permitindo que o navegador interprete
+    corretamente os elementos e a estrutura deste documento.
 -->
 <!DOCTYPE html>
 
 <!--
-    Elemento raiz do documento.
+    Elemento raiz da página.
 
-    lang="pt-BR" informa ao navegador e às ferramentas de acessibilidade
-    que o idioma principal da página é o português brasileiro.
+    lang="pt-BR" define o português brasileiro como idioma principal,
+    auxiliando os navegadores e as ferramentas de acessibilidade.
 -->
 <html lang="pt-BR">
 
 <head>
-    <!--
-        Define a codificação de caracteres como UTF-8.
-
-        É importante para que caracteres especiais do português,
-        como á, ã, ç e é, sejam exibidos corretamente.
-    -->
+    <!-- Define a codificação de caracteres utilizada no documento. -->
     <meta charset="UTF-8">
 
     <!--
-        Configura a página para se adaptar à largura da tela do dispositivo.
+        Configura a exibição em diferentes tamanhos de tela.
 
-        width=device-width:
-            Faz a largura da página acompanhar a largura da tela.
-
-        initial-scale=1.0:
-            Define o zoom inicial como 100%.
-
-        Essa configuração é essencial para a responsividade em celulares.
+        width=device-width adapta a largura da página à tela do dispositivo.
+        initial-scale=1.0 define o zoom inicial em 100%.
     -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <!--
-        Define a cor da interface do navegador em dispositivos compatíveis.
-
-        O valor #0b1220 corresponde ao fundo escuro utilizado
-        na identidade visual da aplicação.
-    -->
+    <!-- Define a cor da interface do navegador em dispositivos compatíveis. -->
     <meta name="theme-color" content="#0b1220">
 
-    <!--
-        Define o título exibido na aba do navegador.
-    -->
+    <!-- Título exibido na aba do navegador. -->
     <title>Monitor MQTT | Estação Meteorológica</title>
 
     <!--
         Importa o arquivo CSS responsável pela aparência da página.
 
-        url_for('static', filename='style.css') é uma função do Flask
-        que gera automaticamente o endereço do arquivo dentro da pasta static.
+        url_for('static', filename='style.css') gera o endereço do arquivo
+        armazenado na pasta static do projeto Flask.
 
-        v=4 é um parâmetro de versão utilizado para evitar problemas
-        com arquivos antigos armazenados no cache do navegador.
-
-        Quando o número da versão muda, o navegador tende a solicitar
-        novamente o arquivo CSS atualizado.
+        O parâmetro v=4 identifica a versão do arquivo e ajuda a evitar
+        que o navegador utilize uma versão antiga armazenada em cache.
     -->
     <link rel="stylesheet"
           href="{{ url_for('static', filename='style.css', v=4) }}">
 
     <!--
-        Importa o JavaScript responsável pelo funcionamento do monitor MQTT.
+        Importa o JavaScript responsável pela atualização dos dados
+        e pelas interações do monitor MQTT.
 
-        defer faz com que o navegador carregue o arquivo JavaScript
-        sem bloquear a leitura do HTML.
-
-        O código JavaScript será executado depois que o documento HTML
-        for completamente interpretado.
-
-        Isso é importante porque o JavaScript precisa encontrar os elementos
-        da página, identificados pelos seus IDs, para atualizar as informações.
+        O atributo defer permite carregar o arquivo sem interromper
+        a interpretação do HTML. Sua execução ocorre após a leitura
+        do documento, quando os elementos da página já estão disponíveis.
     -->
     <script src="{{ url_for('static', filename='script.js', v=4) }}" defer></script>
 </head>
 
 <!--
-    Corpo da página: contém todo o conteúdo visível do monitor MQTT.
+    Corpo da página.
 
-    O ID mqtt-monitor-page também é utilizado pelo CSS e pelo JavaScript
-    para identificar especificamente esta página.
-
-    No CSS, ele permite aplicar os estilos do monitor sem interferir
-    na aparência da dashboard principal.
+    O ID mqtt-monitor-page identifica esta página e permite aplicar
+    os estilos e comportamentos específicos do monitor MQTT,
+    mantendo separados os elementos da dashboard principal.
 -->
 <body id="mqtt-monitor-page">
 
@@ -92,55 +67,31 @@
     <!-- CABEÇALHO E NAVEGAÇÃO                                     -->
     <!-- ========================================================= -->
 
-    <!--
-        Cabeçalho principal da página.
-
-        mqtt-wrap:
-            Define o limite de largura e o alinhamento do conteúdo.
-
-        mqtt-header:
-            Aplica os estilos específicos do cabeçalho.
-    -->
+    <!-- Cabeçalho com a identificação, o título e os links de navegação. -->
     <header class="mqtt-wrap mqtt-header">
 
-        <!--
-            Pequeno texto de identificação do projeto,
-            exibido acima do título principal.
-        -->
+        <!-- Identificação do projeto exibida acima do título principal. -->
         <div class="mqtt-eyebrow">
             Estação Meteorológica Inteligente · IoT
         </div>
 
-        <!--
-            Título principal da página.
-        -->
+        <!-- Título principal da página. -->
         <h1>Monitor MQTT</h1>
 
-        <!--
-            Texto que explica resumidamente a finalidade do monitor:
-            acompanhar as mensagens recebidas pelo backend através
-            do protocolo MQTT e do broker EMQX.
-        -->
+        <!-- Descrição da finalidade do monitor. -->
         <p class="mqtt-subtitle">
-            Acompanhe as mensagens que o backend da estação recebe do broker EMQX.
+            Visualize as mensagens MQTT recebidas pelo backend da estação através do broker EMQX.
         </p>
 
         <!--
-            Menu de navegação com links para outras funcionalidades.
+            Menu de navegação.
 
-            aria-label fornece uma descrição do menu para tecnologias
-            assistivas, como leitores de tela.
+            aria-label identifica a finalidade do menu para ferramentas
+            de acessibilidade, como leitores de tela.
         -->
         <nav class="mqtt-nav" aria-label="Navegação principal">
 
-            <!--
-                Leva o usuário de volta à dashboard principal.
-
-                url_for('dashboard') gera o endereço da rota Flask
-                associada à função dashboard.
-
-                A classe primary diferencia visualmente o botão principal.
-            -->
+            <!-- Retorna à dashboard principal por meio da rota Flask. -->
             <a class="mqtt-button primary"
                href="{{ url_for('dashboard') }}">
                 Abrir dashboard
@@ -149,16 +100,12 @@
             <!--
                 Abre o cliente MQTTX Web em uma nova aba.
 
-                O MQTTX permite que o usuário faça uma conexão direta
-                com o broker e visualize as mensagens publicadas.
-
-                target="_blank":
-                    Abre o endereço em uma nova aba.
-
-                rel="noopener noreferrer":
-                    Aumenta a segurança ao abrir páginas externas em
-                    uma nova aba, evitando que a página aberta tenha
-                    determinados controles sobre a página de origem.
+                O MQTTX permite estabelecer uma conexão independente
+                com o broker e acompanhar diretamente as publicações.
+                
+                target="_blank" abre o endereço em outra aba.
+                rel="noopener noreferrer" adiciona proteções à abertura
+                de páginas externas.
             -->
             <a class="mqtt-button"
                href="https://mqttx.app/web-client/"
@@ -168,14 +115,11 @@
             </a>
 
             <!--
-                Abre a rota /mqtt-status do backend.
+                Acessa a rota /mqtt-status do backend.
 
-                Essa rota retorna informações técnicas da conexão MQTT
-                em formato JSON, como estado da conexão, quantidade de
-                mensagens recebidas e horário da última mensagem.
-
-                url_for('status_mqtt') utiliza o nome da função Flask
-                associada a essa rota.
+                A resposta é apresentada em formato JSON e contém
+                informações sobre a conexão, a assinatura do tópico,
+                as mensagens recebidas e o último processamento.
             -->
             <a class="mqtt-button"
                href="{{ url_for('status_mqtt') }}"
@@ -193,54 +137,45 @@
     <!-- ========================================================= -->
 
     <!--
-        main representa o conteúdo principal da página.
+        Elemento que agrupa o conteúdo principal da página.
 
-        mqtt-wrap mantém o alinhamento e a largura utilizados
-        no restante da interface.
-
-        mqtt-main aplica os espaçamentos específicos do conteúdo principal.
+        mqtt-wrap controla a largura e o alinhamento.
+        mqtt-main define os espaçamentos da área principal.
     -->
     <main class="mqtt-wrap mqtt-main">
 
 
         <!-- ===================================================== -->
-        <!-- PAINEL DE STATUS E INFORMAÇÕES DO MQTT                -->
+        <!-- STATUS DA CONEXÃO E INDICADORES                       -->
         <!-- ===================================================== -->
 
         <!--
-            Primeiro painel do monitor.
+            Painel com o estado da conexão MQTT e os principais
+            indicadores de funcionamento do backend.
 
-            Reúne o estado da conexão MQTT e os principais indicadores
-            de funcionamento do backend.
-
-            aria-live="polite" informa às tecnologias assistivas que
-            alterações no conteúdo podem ser comunicadas ao usuário
-            sem interromper imediatamente sua leitura.
+            aria-live="polite" permite que alterações importantes
+            no conteúdo sejam comunicadas por leitores de tela
+            sem interromper imediatamente a navegação.
         -->
         <section class="mqtt-panel" aria-live="polite">
 
             <!--
-                Linha superior do painel, responsável por exibir
-                o estado atual da conexão MQTT e da assinatura do tópico.
+                Linha superior que reúne o indicador de conexão
+                e o estado da assinatura do tópico MQTT.
             -->
             <div class="mqtt-status-row">
 
-                <!--
-                    Agrupa o indicador luminoso e os textos de conexão.
-                -->
+                <!-- Agrupa o indicador luminoso e as informações da conexão. -->
                 <div class="mqtt-status-main">
 
                     <!--
-                        Indicador visual da conexão MQTT.
+                        Indicador visual do estado da conexão.
 
-                        mqtt-led define sua aparência circular.
+                        A classe mqtt-led define sua aparência.
+                        O JavaScript atualiza seu estado visual conforme
+                        as informações recebidas do backend.
 
-                        O JavaScript altera suas classes ou estilos
-                        de acordo com o estado da conexão.
-
-                        aria-hidden="true" indica que o círculo é apenas
-                        decorativo e não precisa ser anunciado por leitores
-                        de tela.
+                        aria-hidden="true" indica que o elemento é decorativo.
                     -->
                     <span id="mqttConnectionLed"
                           class="mqtt-led"
@@ -249,12 +184,10 @@
                     <div>
 
                         <!--
-                            Texto principal do estado da conexão.
+                            Exibe o estado principal da conexão MQTT.
 
-                            O JavaScript atualiza este elemento conforme
-                            as informações recebidas da rota /mqtt-status.
-
-                            Inicialmente aparece a mensagem de verificação.
+                            O JavaScript atualiza o conteúdo deste elemento
+                            utilizando as informações da rota /mqtt-status.
                         -->
                         <div id="mqttConnectionText"
                              class="mqtt-status-name">
@@ -262,10 +195,8 @@
                         </div>
 
                         <!--
-                            Texto secundário que complementa o estado.
-
-                            Pode informar, por exemplo, que o backend
-                            está consultando a conexão MQTT.
+                            Apresenta informações complementares sobre
+                            o estado da conexão e a consulta ao backend.
                         -->
                         <div id="mqttConnectionSubtext"
                              class="mqtt-muted mqtt-small">
@@ -276,14 +207,13 @@
                 </div>
 
                 <!--
-                    Indicador da confirmação da assinatura MQTT.
+                    Exibe o estado da assinatura MQTT.
 
-                    A assinatura é o processo pelo qual o backend informa
-                    ao broker que deseja receber as mensagens de determinado
-                    tópico.
+                    A assinatura permite que o backend receba as mensagens
+                    publicadas em um determinado tópico.
 
-                    O JavaScript atualiza esse elemento conforme o estado
-                    informado pelo backend.
+                    O JavaScript atualiza o indicador conforme a confirmação
+                    de assinatura informada pelo broker.
                 -->
                 <span id="mqttSubscriptionBadge" class="mqtt-pill">
                     Aguardando status
@@ -293,40 +223,32 @@
 
 
             <!--
-                Grade que organiza os quatro indicadores principais
-                do monitor.
-
-                A disposição dos cartões é controlada pelo CSS,
-                que também adapta a grade a telas menores.
+                Grade com quatro indicadores de funcionamento.
+                O CSS controla a disposição dos cartões e sua adaptação
+                a diferentes tamanhos de tela.
             -->
             <div class="mqtt-grid">
 
 
-                <!--
-                    INDICADOR 1: MENSAGENS RECEBIDAS
+                <!-- INDICADOR 1: TOTAL DE MENSAGENS RECEBIDAS -->
 
-                    Exibe a quantidade total de mensagens MQTT recebidas
-                    pelo backend desde a inicialização do processo.
-                -->
                 <div class="mqtt-metric">
 
-                    <!-- Nome do indicador -->
                     <span class="mqtt-metric-label">
                         Mensagens recebidas
                     </span>
 
                     <!--
-                        Valor atualizado pelo JavaScript.
+                        Exibe a quantidade de mensagens MQTT recebidas
+                        pelo backend desde a inicialização do processo.
 
-                        O ID mqttMessageCount permite que o script
-                        encontre este elemento e substitua o traço
-                        inicial pela quantidade recebida do servidor.
+                        O JavaScript substitui o valor inicial pelo contador
+                        retornado pela rota /mqtt-status.
                     -->
                     <div id="mqttMessageCount" class="mqtt-metric-value">
                         —
                     </div>
 
-                    <!-- Explicação complementar do indicador -->
                     <div class="mqtt-metric-detail">
                         Contador desde a inicialização do processo
                     </div>
@@ -334,22 +256,15 @@
                 </div>
 
 
-                <!--
-                    INDICADOR 2: ÚLTIMA MENSAGEM
+                <!-- INDICADOR 2: HORÁRIO DA ÚLTIMA MENSAGEM -->
 
-                    Mostra o horário em que o backend recebeu
-                    a mensagem MQTT mais recente.
-                -->
                 <div class="mqtt-metric">
 
                     <span class="mqtt-metric-label">
                         Última mensagem
                     </span>
 
-                    <!--
-                        O JavaScript preenche este campo com o horário
-                        informado pelo backend.
-                    -->
+                    <!-- Exibe o horário de recebimento da mensagem mais recente. -->
                     <div id="mqttLastMessage" class="mqtt-metric-value">
                         —
                     </div>
@@ -361,15 +276,8 @@
                 </div>
 
 
-                <!--
-                    INDICADOR 3: ÚLTIMO PROCESSAMENTO
+                <!-- INDICADOR 3: RESULTADO DO ÚLTIMO PROCESSAMENTO -->
 
-                    Apresenta o resultado do processamento da mensagem
-                    recebida pelo backend.
-
-                    Permite acompanhar se a mensagem foi processada
-                    corretamente ou se ocorreu algum problema.
-                -->
                 <div class="mqtt-metric">
 
                     <span class="mqtt-metric-label">
@@ -377,9 +285,12 @@
                     </span>
 
                     <!--
-                        mqtt-metric-value-compact aplica uma apresentação
-                        mais compacta ao valor, pois o texto do resultado
-                        pode ocupar mais espaço.
+                        Exibe o resultado do processamento da mensagem
+                        mais recente pelo backend.
+
+                        A classe mqtt-metric-value-compact reduz a
+                        apresentação do texto para acomodar resultados
+                        que possam ocupar mais espaço.
                     -->
                     <div id="mqttLastResult"
                          class="mqtt-metric-value mqtt-metric-value-compact">
@@ -393,31 +304,21 @@
                 </div>
 
 
-                <!--
-                    INDICADOR 4: BROKER
+                <!-- INDICADOR 4: SERVIDOR MQTT -->
 
-                    Mostra o servidor MQTT utilizado pela estação
-                    e a porta de comunicação correspondente.
-                -->
                 <div class="mqtt-metric">
 
                     <span class="mqtt-metric-label">
                         Broker
                     </span>
 
-                    <!--
-                        Recebe o endereço do broker MQTT,
-                        por exemplo: broker.emqx.io.
-                    -->
+                    <!-- Exibe o endereço do broker utilizado na conexão. -->
                     <div id="mqttBrokerName"
                          class="mqtt-metric-value mqtt-metric-value-compact">
                         —
                     </div>
 
-                    <!--
-                        Exibe a porta de comunicação utilizada.
-                        O valor é atualizado pelo JavaScript.
-                    -->
+                    <!-- Exibe a porta utilizada na comunicação. -->
                     <div id="mqttBrokerPort" class="mqtt-metric-detail">
                         Porta —
                     </div>
@@ -428,11 +329,8 @@
 
 
             <!--
-                Rodapé do painel de status.
-
-                O JavaScript atualiza este elemento para informar
-                quando ocorreu a última consulta de informações
-                do monitor.
+                Exibe o horário da última atualização das informações
+                apresentadas no painel.
             -->
             <div id="mqttUpdatedAt" class="mqtt-foot">
                 Aguardando primeira atualização…
@@ -442,17 +340,17 @@
 
 
         <!-- ===================================================== -->
-        <!-- ÁREA DE HISTÓRICO E CONFIGURAÇÃO MQTTX                -->
+        <!-- HISTÓRICO DE MENSAGENS E CONFIGURAÇÃO DO MQTTX         -->
         <!-- ===================================================== -->
 
         <!--
-            Organiza a segunda parte da página em duas áreas:
+            Organiza o conteúdo em dois painéis:
 
             1. Histórico das mensagens recebidas pelo backend.
-            2. Informações para conexão direta pelo MQTTX.
+            2. Parâmetros e instruções para conexão pelo MQTTX.
 
-            A disposição lado a lado ou empilhada é definida pelo CSS,
-            dependendo da largura disponível.
+            O CSS define a disposição dos painéis conforme
+            o espaço disponível na tela.
         -->
         <div class="mqtt-layout">
 
@@ -461,39 +359,24 @@
             <!-- HISTÓRICO DE MENSAGENS                            -->
             <!-- ================================================= -->
 
-            <!--
-                Painel que exibe as mensagens MQTT recebidas
-                recentemente pelo backend.
-            -->
+            <!-- Painel que apresenta as mensagens recebidas recentemente. -->
             <section class="mqtt-panel">
 
-                <!-- Título da seção -->
                 <h2 class="mqtt-section-title">
                     Mensagens recebidas recentemente
                 </h2>
 
-                <!--
-                    Cabeçalho do histórico.
-
-                    Apresenta uma informação sobre a quantidade
-                    de mensagens armazenadas e um contador.
-                -->
+                <!-- Cabeçalho com a descrição e a quantidade de registros. -->
                 <div class="mqtt-messages-head">
 
-                    <!--
-                        Explica que o histórico é temporário
-                        e limitado às últimas 30 mensagens.
-                    -->
                     <span class="mqtt-muted mqtt-small">
                         Histórico temporário das últimas 30 mensagens
                     </span>
 
                     <!--
-                        Contador de mensagens atualmente disponíveis
-                        no histórico.
-
-                        O JavaScript atualiza o número conforme
-                        os dados retornados pelo backend.
+                        Informa a quantidade de mensagens disponíveis
+                        no histórico. O JavaScript atualiza esse valor
+                        conforme os dados recebidos pela rota /mqtt-mensagens.
                     -->
                     <span id="mqttHistoryCount" class="mqtt-pill">
                         0 mensagens
@@ -503,24 +386,16 @@
 
 
                 <!--
-                    Área onde as mensagens serão inseridas.
+                    Área destinada à exibição dinâmica do histórico.
 
-                    O conteúdo inicial informa que o monitor ainda
-                    está aguardando mensagens MQTT.
+                    O JavaScript utiliza o ID mqttMessageList para inserir
+                    os registros retornados pela rota /mqtt-mensagens.
 
-                    O JavaScript utiliza o ID mqttMessageList para
-                    localizar esta área e inserir os registros recebidos
-                    pela rota /mqtt-mensagens.
-
-                    Como as mensagens são criadas dinamicamente,
-                    não é necessário escrever cada registro manualmente
-                    neste HTML.
+                    A mensagem inicial permanece visível até que
+                    os primeiros registros sejam carregados.
                 -->
                 <div id="mqttMessageList" class="mqtt-message-list">
 
-                    <!--
-                        Mensagem exibida antes da chegada dos primeiros dados.
-                    -->
                     <div class="mqtt-empty">
                         Aguardando mensagens MQTT…
                     </div>
@@ -531,16 +406,15 @@
 
 
             <!-- ================================================= -->
-            <!-- CONFIGURAÇÕES PARA ACESSO PELO MQTTX              -->
+            <!-- PARÂMETROS DE CONEXÃO PELO MQTTX                  -->
             <!-- ================================================= -->
 
             <!--
-                Painel lateral com os parâmetros necessários
-                para que outra pessoa, como o professor,
-                possa se conectar diretamente ao broker MQTT.
+                Painel complementar com os parâmetros necessários
+                para estabelecer uma conexão direta com o broker MQTT.
 
-                aside representa um conteúdo complementar
-                ao conteúdo principal da página.
+                O elemento aside identifica uma área de conteúdo
+                complementar à seção principal.
             -->
             <aside class="mqtt-panel">
 
@@ -548,28 +422,24 @@
                     Acesso direto pelo MQTTX
                 </h2>
 
-                <!--
-                    Explicação da finalidade desta área.
-                -->
+                <!-- Orientação para configurar a conexão com o broker. -->
                 <p class="mqtt-muted mqtt-small">
-                    Para inspecionar o broker diretamente, o professor
-                    também pode abrir o MQTTX Web e usar os seguintes parâmetros:
+                    Para acompanhar as publicações diretamente no broker,
+                    conecte-se pelo MQTTX Web utilizando os parâmetros abaixo:
                 </p>
 
 
                 <!--
-                    Lista dos parâmetros de conexão.
+                    Lista de parâmetros de conexão.
 
-                    Cada mqtt-config-line representa uma linha
-                    com o nome da configuração, seu valor e,
-                    quando aplicável, um botão para copiar o valor.
+                    Cada mqtt-config-line apresenta o nome de uma
+                    configuração, seu respectivo valor e, quando aplicável,
+                    um botão para copiar esse valor.
                 -->
                 <div class="mqtt-connection-list">
 
 
-                    <!-- ========================================= -->
-                    <!-- PROTOCOLO                                -->
-                    <!-- ========================================= -->
+                    <!-- PROTOCOLO DE COMUNICAÇÃO -->
 
                     <div class="mqtt-config-line">
 
@@ -577,15 +447,10 @@
                             Protocolo
                         </span>
 
-                        <!--
-                            A conexão WebSocket segura utiliza WSS.
-
-                            O valor completo da URL está no atributo
-                            data-copy do botão, permitindo copiar
-                            o endereço com um clique.
-                        -->
+                        <!-- WSS utiliza WebSocket com comunicação segura. -->
                         <code>WSS</code>
 
+                        <!-- Copia o endereço completo para configurar a conexão. -->
                         <button class="mqtt-copy"
                                 type="button"
                                 data-copy="wss://broker.emqx.io:8084/mqtt">
@@ -595,9 +460,7 @@
                     </div>
 
 
-                    <!-- ========================================= -->
-                    <!-- HOST                                     -->
-                    <!-- ========================================= -->
+                    <!-- ENDEREÇO DO BROKER -->
 
                     <div class="mqtt-config-line">
 
@@ -605,13 +468,9 @@
                             Host
                         </span>
 
-                        <!-- Endereço do servidor MQTT -->
                         <code>broker.emqx.io</code>
 
-                        <!--
-                            data-copy contém o texto que o JavaScript
-                            deverá copiar para a área de transferência.
-                        -->
+                        <!-- Copia o endereço do servidor MQTT. -->
                         <button class="mqtt-copy"
                                 type="button"
                                 data-copy="broker.emqx.io">
@@ -621,9 +480,7 @@
                     </div>
 
 
-                    <!-- ========================================= -->
-                    <!-- PORTA                                    -->
-                    <!-- ========================================= -->
+                    <!-- PORTA DE COMUNICAÇÃO -->
 
                     <div class="mqtt-config-line">
 
@@ -631,9 +488,9 @@
                             Porta
                         </span>
 
-                        <!-- Porta utilizada na conexão WebSocket segura -->
                         <code>8084</code>
 
+                        <!-- Copia a porta utilizada pela conexão WSS. -->
                         <button class="mqtt-copy"
                                 type="button"
                                 data-copy="8084">
@@ -643,9 +500,7 @@
                     </div>
 
 
-                    <!-- ========================================= -->
-                    <!-- PATH                                     -->
-                    <!-- ========================================= -->
+                    <!-- CAMINHO DO SERVIÇO WEBSOCKET -->
 
                     <div class="mqtt-config-line">
 
@@ -653,9 +508,9 @@
                             Path
                         </span>
 
-                        <!-- Caminho utilizado pelo serviço WebSocket do broker -->
                         <code>/mqtt</code>
 
+                        <!-- Copia o caminho utilizado pelo serviço WebSocket. -->
                         <button class="mqtt-copy"
                                 type="button"
                                 data-copy="/mqtt">
@@ -665,9 +520,7 @@
                     </div>
 
 
-                    <!-- ========================================= -->
-                    <!-- TÓPICO                                   -->
-                    <!-- ========================================= -->
+                    <!-- TÓPICO MQTT -->
 
                     <div class="mqtt-config-line">
 
@@ -676,19 +529,17 @@
                         </span>
 
                         <!--
-                            Tópico no qual a ESP32 publica os dados
-                            da estação meteorológica.
+                            Identifica o tópico no qual a ESP32 publica
+                            os dados da estação meteorológica.
 
-                            O mesmo tópico deve ser utilizado pelo MQTTX
-                            para realizar a inscrição e receber as mensagens.
-
-                            O ID também permite que o JavaScript localize
-                            este valor, caso precise utilizá-lo na página.
+                            Para receber essas mensagens, utilize o mesmo
+                            tópico ao realizar a inscrição pelo MQTTX.
                         -->
                         <code id="mqttTopicValue">
                             estacao_meteorologica/cc68f3/estacao01/dados
                         </code>
 
+                        <!-- Copia o nome completo do tópico. -->
                         <button class="mqtt-copy"
                                 type="button"
                                 data-copy="estacao_meteorologica/cc68f3/estacao01/dados">
@@ -698,9 +549,7 @@
                     </div>
 
 
-                    <!-- ========================================= -->
-                    <!-- QOS                                      -->
-                    <!-- ========================================= -->
+                    <!-- QUALIDADE DE SERVIÇO -->
 
                     <div class="mqtt-config-line">
 
@@ -709,25 +558,21 @@
                         </span>
 
                         <!--
-                            QoS 0 significa que a publicação é realizada
-                            sem confirmação de entrega pelo protocolo MQTT.
+                            QoS 0 (Quality of Service 0) é o nível de
+                            entrega "no máximo uma vez".
 
-                            É o nível de serviço configurado para esta conexão.
+                            Não há confirmação de recebimento nem
+                            retransmissão da mensagem pelo protocolo MQTT.
                         -->
                         <code>0</code>
 
-                        <!--
-                            Espaço vazio para manter o alinhamento
-                            visual das linhas que não possuem botão.
-                        -->
+                        <!-- Espaço reservado para manter o alinhamento visual. -->
                         <span></span>
 
                     </div>
 
 
-                    <!-- ========================================= -->
-                    <!-- USUÁRIO                                  -->
-                    <!-- ========================================= -->
+                    <!-- AUTENTICAÇÃO: USUÁRIO -->
 
                     <div class="mqtt-config-line">
 
@@ -735,7 +580,7 @@
                             Usuário
                         </span>
 
-                        <!-- A conexão pública utilizada não exige usuário -->
+                        <!-- A conexão pública configurada não exige usuário. -->
                         <code>Vazio</code>
 
                         <span></span>
@@ -743,9 +588,7 @@
                     </div>
 
 
-                    <!-- ========================================= -->
-                    <!-- SENHA                                    -->
-                    <!-- ========================================= -->
+                    <!-- AUTENTICAÇÃO: SENHA -->
 
                     <div class="mqtt-config-line">
 
@@ -753,7 +596,7 @@
                             Senha
                         </span>
 
-                        <!-- A conexão pública utilizada não exige senha -->
+                        <!-- A conexão pública configurada não exige senha. -->
                         <code>Vazia</code>
 
                         <span></span>
@@ -764,54 +607,52 @@
 
 
                 <!-- ================================================= -->
-                <!-- PASSO A PASSO PARA CONEXÃO PELO MQTTX             -->
+                <!-- INSTRUÇÕES PARA CONEXÃO PELO MQTTX                -->
                 <!-- ================================================= -->
 
                 <!--
-                    Lista ordenada com as instruções para conexão.
-
-                    ol cria uma lista numerada automaticamente.
-                    Cada li representa uma etapa do procedimento.
+                    Lista ordenada com as etapas necessárias
+                    para estabelecer a conexão e receber as mensagens.
                 -->
                 <ol class="mqtt-steps">
 
-                    <!-- Etapa 1 -->
                     <li>
-                        Abra o <strong>MQTTX Web</strong> pelo botão no início da página.
+                        Acesse o MQTTX Web pelo botão disponível no início da página.
                     </li>
 
-                    <!-- Etapa 2 -->
                     <li>
-                        Crie uma conexão WebSocket seguro (WSS) com os dados acima.
+                        Crie uma conexão do tipo WebSocket seguro (WSS)
+                        e informe o endereço, a porta e o caminho indicados.
                     </li>
 
-                    <!-- Etapa 3 -->
                     <li>
-                        Conecte e inscreva-se no tópico indicado, com QoS 0.
+                        Conecte-se ao broker e inscreva-se no tópico informado,
+                        utilizando QoS 0.
                     </li>
 
-                    <!-- Etapa 4 -->
                     <li>
-                        As mensagens publicadas pela ESP32 aparecerão no MQTTX.
+                        As mensagens publicadas pela ESP32 serão exibidas
+                        na interface do MQTTX.
                     </li>
 
                 </ol>
 
 
                 <!--
-                    Explica a diferença entre os dois meios de monitoramento.
+                    Diferencia as duas formas de acompanhamento:
 
-                    Monitor da página:
-                        Mostra as mensagens que chegaram ao assinante MQTT
-                        executado no backend hospedado no Render.
+                    Monitor desta página:
+                        Apresenta as mensagens recebidas e processadas
+                        pelo assinante MQTT executado no backend do Render.
 
                     MQTTX:
-                        Permite realizar uma conexão independente ao broker
-                        e acompanhar diretamente as publicações do tópico.
+                        Estabelece uma conexão independente com o broker
+                        para acompanhar diretamente as publicações do tópico.
                 -->
                 <p class="mqtt-foot">
-                    Este monitor mostra o que o assinante MQTT do Render recebeu e processou.
-                    O MQTTX permite verificar as publicações diretamente no broker.
+                    Este monitor apresenta as mensagens recebidas e processadas
+                    pelo backend no Render. O MQTTX permite acompanhar
+                    diretamente as publicações realizadas no broker.
                 </p>
 
             </aside>
@@ -820,23 +661,22 @@
 
 
         <!-- ===================================================== -->
-        <!-- AVISO SOBRE ATUALIZAÇÃO E ARMAZENAMENTO                -->
+        <!-- FREQUÊNCIA DE ATUALIZAÇÃO E ARMAZENAMENTO              -->
         <!-- ===================================================== -->
 
         <!--
-            Texto informativo ao final da página.
+            Informa a frequência de atualização do monitor
+            e a forma de armazenamento do histórico.
 
-            Explica a frequência de atualização do monitor
-            e uma característica importante do armazenamento:
-            o histórico é temporário e fica na memória do servidor.
-
-            Como não existe um banco de dados persistente para esse histórico,
-            os registros podem ser perdidos quando o processo do backend
-            é reiniciado.
+            Os registros são mantidos temporariamente na memória
+            do processo do servidor. Como não são armazenados em
+            um banco de dados persistente, podem ser perdidos
+            quando o serviço é reiniciado.
         -->
         <p class="mqtt-foot">
-            Atualização automática a cada 1,5 segundo. O histórico é mantido temporariamente na memória do servidor
-            e pode ser zerado quando o serviço reiniciar.
+            Atualização automática a cada 1,5 segundo. O histórico é mantido
+            temporariamente na memória do servidor e pode ser zerado
+            quando o serviço reiniciar.
         </p>
 
     </main>
