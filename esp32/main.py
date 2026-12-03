@@ -23,8 +23,9 @@ import dht
 # ujson: converte estruturas Python para JSON.
 import ujson
 
-# urequests: realiza requisições HTTP e HTTPS.
-import urequests
+# MQTTClient: publica mensagens no broker MQTT.
+# A biblioteca umqtt.simple será instalada separadamente no MicroPython.
+from umqtt.simple import MQTTClient
 
 # Importa componentes do módulo machine.
 from machine import Pin, ADC, I2C, Timer
@@ -38,15 +39,32 @@ from bmp280 import BMP280
 # ==========================================================
 
 # Credenciais de wifi
-WIFI_SSID = "-"
+WIFI_SSID = ""
 WIFI_PASSWORD = ""
 
 
-# Endereço da API hospedada no Render.
-API_URL = "https://estacao-meteorologica-api.onrender.com/dados"
+# Configurações do broker MQTT público da EMQX.
+# Broker compartilhado para testes e demonstrações.
+MQTT_BROKER = "broker.emqx.io"
+MQTT_PORT = 1883
+
+# Utilize um tópico específico para evitar misturar mensagens com outros projetos.
+MQTT_TOPIC = b"estacao_meteorologica/cc68f3/estacao01/dados"
+
+# Identificador único desta ESP32 no broker.
+MQTT_CLIENT_ID = b"esp32_estacao_cc68f3_01"
+
+# Tempo máximo de espera da conexão TCP MQTT, em segundos.
+MQTT_TIMEOUT = 5
+
+# Tempo máximo sem comunicação antes de o broker encerrar a sessão.
+MQTT_KEEPALIVE = 60
+
+# Intervalo entre tentativas de reconexão ao broker.
+INTERVALO_RECONEXAO_MQTT = 5000
 
 
-# Intervalo entre os envios para a API.
+# Intervalo entre as publicações MQTT.
 INTERVALO_ENVIO = 1000
 
 
@@ -78,7 +96,7 @@ evento_envio = bytearray(1)
 # ==========================================================
 
 # Tempo máximo permitido para cada tentativa de conexão.
-TEMPO_LIMITE_CONEXAO = 15000
+TEMPO_LIMITE_CONEXAO = 30000
 
 
 # Intervalo de espera entre tentativas de reconexão.
@@ -104,6 +122,21 @@ wifi_conectado_anteriormente = False
 # Evita repetir mensagens de ausência de conexão
 # a cada ciclo de envio.
 aviso_sem_wifi = False
+
+
+# ==========================================================
+# ESTADO DA CONEXAO MQTT
+# ==========================================================
+
+# Guarda o cliente MQTT ativo e o estado da conexão.
+cliente_mqtt = None
+mqtt_conectado = False
+
+# Controla o intervalo entre tentativas de conexão ao broker.
+ultima_tentativa_mqtt = None
+
+# Evita repetir mensagens de ausência de MQTT a cada segundo.
+aviso_sem_mqtt = False
 
 
 # ==========================================================
@@ -253,8 +286,8 @@ V_AO_REFERENCIA_MQ = 0.5302
 A_PPM_ESTIMADO = 77.255
 B_PPM_ESTIMADO = -3.18
 
-# Limite máximo de ppm aceito pela validação da API.
-LIMITE_PPM_API = 1_000_000
+# Limite máximo aceito para a estimativa de PPM.
+LIMITE_PPM_MAXIMO = 1_000_000
 
 
 # ==========================================================
@@ -311,7 +344,7 @@ def iniciar_temporizadores():
     )
 
     print("Interrupção do DHT22 configurada: 2000 ms.")
-    print("Interrupção de envio configurada: 1000 ms.")
+    print("Interrupção de publicação MQTT configurada: 1000 ms.")
 
 
 # ----------------------------------------------------------
@@ -401,7 +434,7 @@ def ler_mq135():
                 # Mantém apenas resultados numéricos aceitos pela API.
                 if (
                     ppm_calculado is not None
-                    and 0 <= ppm_calculado <= LIMITE_PPM_API
+                    and 0 <= ppm_calculado <= LIMITE_PPM_MAXIMO
                 ):
                     ppm = ppm_calculado
 
@@ -688,7 +721,7 @@ def ler_sensores():
 
 
     # ------------------------------------------------------
-    # ORGANIZACAO DOS DADOS PARA A API
+    # ORGANIZACAO DOS DADOS PARA PUBLICACAO MQTT
     # ------------------------------------------------------
 
     dados = {
@@ -705,36 +738,138 @@ def ler_sensores():
 
 
 # ==========================================================
-# ENVIO DOS DADOS PARA A API
+# CONEXAO E ENVIO DOS DADOS VIA MQTT
 # ==========================================================
 
-def enviar_api(dados):
+
+def desconectar_mqtt():
+
+    global cliente_mqtt, mqtt_conectado
+
+    # Tenta encerrar a conexão MQTT atual.
+    if cliente_mqtt is not None:
+
+        try:
+            cliente_mqtt.disconnect()
+
+        except Exception:
+
+            # Se a conexão já caiu, tenta fechar o socket diretamente.
+            try:
+                if cliente_mqtt.sock is not None:
+                    cliente_mqtt.sock.close()
+            except Exception:
+                pass
+
+    cliente_mqtt = None
+    mqtt_conectado = False
+
+
+def verificar_mqtt():
+
+    global cliente_mqtt, mqtt_conectado
+    global ultima_tentativa_mqtt, aviso_sem_mqtt
+
+    # O MQTT depende primeiro da conexão Wi-Fi.
+    if not wifi.isconnected():
+        return False
+
+    # Se o cliente já está conectado, não cria outra sessão.
+    if mqtt_conectado and cliente_mqtt is not None:
+        return True
+
+    agora = time.ticks_ms()
+
+    # Evita tentar conectar continuamente em caso de falha.
+    if (
+        ultima_tentativa_mqtt is not None
+        and time.ticks_diff(agora, ultima_tentativa_mqtt)
+        < INTERVALO_RECONEXAO_MQTT
+    ):
+        return False
+
+    ultima_tentativa_mqtt = agora
+    novo_cliente = None
+
+    print("Conectando ao broker MQTT...")
 
     try:
 
-        # Envia os dados em formato JSON.
-        resposta = urequests.post(
-            API_URL,
-            data=ujson.dumps(dados),
-            headers={
-                "Content-Type": "application/json"
-            }
+        # Cria um novo cliente MQTT para esta tentativa.
+        novo_cliente = MQTTClient(
+            MQTT_CLIENT_ID,
+            MQTT_BROKER,
+            port=MQTT_PORT,
+            keepalive=MQTT_KEEPALIVE
         )
 
-        # Apresenta o código HTTP recebido.
-        print("Resposta da API:", resposta.status_code)
+        # O timeout limita a espera da conexão TCP.
+        novo_cliente.connect(timeout=MQTT_TIMEOUT)
 
-        # Exibe a mensagem quando ocorre uma resposta diferente de 200.
-        if resposta.status_code != 200:
+        cliente_mqtt = novo_cliente
+        mqtt_conectado = True
+        aviso_sem_mqtt = False
 
-            print("Mensagem da API:", resposta.text)
+        print("Conectado ao broker MQTT!")
+        print("Broker:", MQTT_BROKER)
+        print("Tópico:", MQTT_TOPIC.decode())
 
-        # Fecha a resposta para liberar os recursos.
-        resposta.close()
+        return True
 
     except Exception as erro:
 
-        print("Erro ao enviar dados:", erro)
+        print("Falha na conexão MQTT:", erro)
+
+        # Fecha o socket de uma tentativa que não foi concluída.
+        if novo_cliente is not None:
+            try:
+                if novo_cliente.sock is not None:
+                    novo_cliente.sock.close()
+            except Exception:
+                pass
+
+        cliente_mqtt = None
+        mqtt_conectado = False
+        return False
+
+
+def publicar_mqtt(dados):
+
+    global aviso_sem_mqtt
+
+    # Não tenta publicar se a conexão MQTT não estiver ativa.
+    if not mqtt_conectado or cliente_mqtt is None:
+
+        if not aviso_sem_mqtt:
+            print("MQTT indisponível. Aguardando conexão com o broker.")
+            aviso_sem_mqtt = True
+
+        return False
+
+    try:
+
+        # Converte o dicionário de sensores para JSON em bytes.
+        payload = ujson.dumps(dados).encode("utf-8")
+
+        # Publica a mensagem no tópico definido, usando QoS 0.
+        cliente_mqtt.publish(
+            MQTT_TOPIC,
+            payload,
+            qos=0,
+            retain=False
+        )
+
+        print("Dados publicados via MQTT.")
+        aviso_sem_mqtt = False
+        return True
+
+    except Exception as erro:
+
+        print("Erro ao publicar via MQTT:", erro)
+
+        # Força uma nova conexão na próxima tentativa permitida.
+        desconectar_mqtt()
+        return False
 
 
 # ==========================================================
@@ -742,7 +877,7 @@ def enviar_api(dados):
 # ==========================================================
 
 print("================================")
-print(" ESTACAO METEOROLOGICA ESP32")
+print(" ESTACAO METEOROLOGICA ESP32 - MQTT")
 print("================================")
 
 
@@ -768,7 +903,7 @@ atualizar_dht()
 # ----------------------------------------------------------
 
 # Inicia os temporizadores responsáveis por sinalizar
-# os eventos periódicos do DHT22 e do envio para a API.
+# os eventos periódicos do DHT22 e da publicação MQTT.
 iniciar_temporizadores()
 
 
@@ -791,9 +926,13 @@ while True:
     # 1. VERIFICACAO DO WI-FI
     # ------------------------------------------------------
 
-    # Verifica a conexão e inicia novas tentativas quando
-    # necessário, sem interromper a execução do programa.
-    verificar_wifi()
+    # Verifica a conexão Wi-Fi e controla a sessão MQTT.
+    # O cliente MQTT só é conectado quando o Wi-Fi está ativo.
+    if verificar_wifi():
+        verificar_mqtt()
+    elif mqtt_conectado:
+        print("Wi-Fi indisponível. Encerrando sessão MQTT.")
+        desconectar_mqtt()
 
 
     # ------------------------------------------------------
@@ -816,7 +955,7 @@ while True:
 
 
     # ------------------------------------------------------
-    # 4. CONTROLE DO INTERVALO DE ENVIO
+    # 4. CONTROLE DO INTERVALO DE PUBLICACAO MQTT
     # ------------------------------------------------------
 
     if envio_pendente:
@@ -840,12 +979,19 @@ while True:
 
 
                 # --------------------------------------------------
-                # 6. VERIFICAR SE OS DADOS PODEM SER ENVIADOS
+                # 6. VERIFICAR SE OS DADOS PODEM SER PUBLICADOS
                 # --------------------------------------------------
 
                 if wifi.isconnected():
 
-                    enviar_api(dados)
+                    if mqtt_conectado:
+                        publicar_mqtt(dados)
+                    elif not aviso_sem_mqtt:
+                        print(
+                            "Wi-Fi conectado, mas MQTT indisponível. "
+                            "Aguardando conexão com o broker."
+                        )
+                        aviso_sem_mqtt = True
 
                 else:
 
@@ -854,7 +1000,7 @@ while True:
 
                         print(
                             "Sem Wi-Fi. As leituras continuam, "
-                            "mas esta medição não será enviada."
+                            "mas esta medição não será publicada."
                         )
 
                         aviso_sem_wifi = True
@@ -871,5 +1017,6 @@ while True:
     # Permite que a ESP32 aguarde eventos do sistema
     # sem bloquear a lógica de reconexão.
     machine.idle()
+
 
 
