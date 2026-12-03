@@ -599,19 +599,15 @@ def status_mqtt():
     return jsonify(resposta)
 
 # ==========================================================
-# INICIALIZACAO DO MQTT NO PROCESSO WEB
-# ==========================================================
-
-# O Render executa este modulo ao iniciar o Gunicorn. O loop do Paho
-# fica em uma thread propria e nao bloqueia as requisicoes do dashboard.
-iniciar_cliente_mqtt()
-
-
-# ==========================================================
 # EXECUCAO LOCAL DA APLICACAO
 # ==========================================================
 
 if __name__ == "__main__":
+    # Ao executar diretamente (python app.py), inicia o MQTT aqui.
+    # No Render/Gunicorn, a inicializacao ocorre em gunicorn.conf.py,
+    # depois que o worker ja foi criado (post_worker_init).
+    iniciar_cliente_mqtt()
+
     app.run(
         host="0.0.0.0",
         port=5000,
